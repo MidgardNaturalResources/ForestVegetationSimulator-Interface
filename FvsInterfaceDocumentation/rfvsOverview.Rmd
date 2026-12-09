@@ -54,19 +54,73 @@ rfvs.exec.funcs=dplyr::tribble(
 
 
 
-rfvs.restart.pts=dplyr::tribble(
+# Bold the FVS FORTRAN names (marked with ** **) in the cells of one column
+bold.names = function(ft, j, texts) {
+  for (i in seq_along(texts)) {
+    parts = strsplit(texts[i], "**", fixed = TRUE)[[1]]
+    chunks = lapply(seq_along(parts), function(k) {
+      if (k %% 2 == 0) as_b(parts[k]) else as_chunk(parts[k])
+    })
+    ft = compose(ft, i = i, j = j, value = as_paragraph(list_values = chunks))
+  }
+  ft
+}
+
+rfvs.restart.df = dplyr::tribble(
  ~`Stop point code`, ~`fvsStopPoint called from`, ~`FVS resumes at`,
- "7", "FVS", "Just before the stand density and calibration calls (SDICLS, CRATET)",
- "1", "GRINCR", "The first EVMON call (IPHASE=1)",
- "2", "GRINCR", "The economic status call (ECSTATUS) that precedes CUTS, then CUTS",
- "3", "GRINCR", "The second EVMON call (IPHASE=2)",
- "4", "GRINCR", "The economic status call that follows CUTS (ECSTATUS), then the setup for growth estimation",
- "5", "GRADD", "UPDATE",
- "6", "GRADD", "CLAUESTB and ESNUTR (regeneration establishment)") %>% 
+ "7", "**FVS**", "Just before the stand density and calibration calls (**SDICLS**, **CRATET**)",
+ "1", "**GRINCR**", "The first **EVMON** call (**IPHASE**=1)",
+ "2", "**GRINCR**", "The economic status call (**ECSTATUS**) that precedes **CUTS**, then **CUTS**",
+ "3", "**GRINCR**", "The second **EVMON** call (**IPHASE**=2)",
+ "4", "**GRINCR**", "The economic status call that follows **CUTS** (**ECSTATUS**), then the setup for growth estimation",
+ "5", "**GRADD**", "**UPDATE**",
+ "6", "**GRADD**", "**CLAUESTB** and **ESNUTR** (regeneration establishment)")
+rfvs.restart.pts = rfvs.restart.df %>% 
   flextable() %>% 
+  bold.names(j = 2, rfvs.restart.df[[2]]) %>% 
+  bold.names(j = 3, rfvs.restart.df[[3]]) %>% 
   set_caption(caption = 'Stop point restart locations',
               style = 'Table Caption',
               autonum = run_autonum(seq_id = "tab", bkm = "tab_rfvs_restart_pts")) %>%
+  set_table_properties(layout = "autofit", width = 1)
+
+
+fvs.vars.df = dplyr::tribble(
+ ~`FVS input name`, ~`FVS output name`, ~`FVS internal name`, ~`rFVS name`, ~`Description`,
+ "Age", "", "ABIRTH", "age", "Tree age, or the year of birth of the tree.",
+ "", "BdFt", "BFV", "bdft", "Board foot volume of a tree, calculated in **VOLS**. It is not expanded to volume per acre.",
+ "", "TCuFt", "CFV", "tcuft", "Total cubic foot volume of a tree, calculated in **VOLS**. It is not expanded to volume per acre.",
+ "DBH or Diameter", "DBH", "DBH", "dbh", "Diameter at breast height (inches) at the beginning of a projection cycle. Read in **INTREE** and incremented in **UPDATE** at the end of the cycle.",
+ "DG", "DG", "DG", "dg", "Periodic diameter increment. At input it can be an increment or a past or future diameter measurement. Computed each cycle in **DGF** and **DGDRIV**.",
+ "", "", "GROSPC", "", "Multiplier that inflates crown competition factor to compensate for non-stockable points. Computed in **INITRE**.",
+ "Ht", "Ht", "HT", "ht", "Tree height (feet) at the beginning of a projection cycle. Optional input. Incremented in **UPDATE** at the end of the cycle.",
+ "HtG", "HtG", "HTG", "htg", "Periodic height increment, calculated each cycle in **HTGF**.",
+ "CrRatio", "PctCr", "ICR", "cratio", "Crown length as a percentage of total height. Input CrRatio values from 1 to 9 are crown ratio codes that **INTREE** converts to a percentage. Missing values are dubbed in **CROWN** or **DUBSCR**.",
+ "", "", "IND", "", "Pointers that sort the tree list in order of descending diameter. **IND**(1) is the record number of the largest tree.",
+ "", "", "IND1", "", "Pointers that access the tree list in species order. **IND1** is divided into sectors, and each sector holds the record numbers of all the records of one species. It is referenced with **ISCT**.",
+ "", "", "IPHASE", "", "Projection processing phase, set from the argument of **EVMON**. A value of 1 is the start of the cycle before cuts. A value of 2 is after cuts, when the insect models compute the probability of an outbreak.",
+ "", "", "ISCT", "", "For species i, **ISCT**(i,1) and **ISCT**(i,2) are the first and last positions of the species sector in **IND1**. Both are 0 when the species has no records.",
+ "Species", "SpeciesFVS, SpeciesPLANTS, SpeciesFIA", "ISP", "species", "Numeric species index of the tree record. The species code in the input (FVS alpha code, FIA code or PLANTS symbol) is converted to this index in **INTREE**.",
+ "", "", "ITRN", "ntrees", "Current number of tree records, including triples. Set in **SETUP** and updated in **TRIPLE**. The value ntrees from fvsGetDims is **ITRN** once initialization is complete.",
+ "", "", "LSTART", "", "Logical flag that is true during the summarization of the input data. It allows dubbing of missing values and loading of coefficient arrays. Set and updated in **FVS**.",
+ "", "", "LTSTV4", "", "Logical flags that are true when the corresponding group 4 event monitor variable in **TSTV4** is defined.",
+ "", "MCuFt", "MCFV", "mcuft", "Merchantable cubic foot volume of a tree, calculated in **VOLS**.",
+ "", "BAPctile", "PCT", "bapctile", "Percentile in the distribution of tree basal area, computed in **DENSE**.",
+ "Tree_Count", "TPA", "PROB", "tpa", "Trees per acre represented by the tree record. The input value is the number of trees that the record represents, and **NOTRE** converts it to trees per acre. **CUTS** and **UPDATE** modify it for thinning and mortality. The output TPA is **PROB** divided by **GROSPC**.",
+ "", "PtBAL", "PTBALT", "ptbalt", "Basal area in larger trees within the point, computed in **PTBAL**, which **DENSE** calls. The output PtBAL is rounded to an integer.",
+ "", "", "TSTV1", "event monitor variable names", "Group 1 event monitor values, known from phase I of cycle 1 forward.",
+ "", "", "TSTV2", "event monitor variable names", "Group 2 event monitor values, known from phase II of each cycle.",
+ "", "", "TSTV3", "event monitor variable names", "Group 3 event monitor values, known from phase I of cycle 2 forward.",
+ "", "", "TSTV4", "event monitor variable names", "Group 4 event monitor values, known only when the corresponding **LTSTV4** flag is true.",
+ "", "", "TSTV5", "event monitor variable names", "Group 5 event monitor values, defined by the user.",
+ "", "MortPA", "WK2", "mort", "Work array. In each projection cycle it holds the trees per acre dying, computed in **MORTS**; interaction with the pest models can modify the estimate. **UPDATE** subtracts it from **PROB**. The output MortPA is **WK2** divided by **GROSPC**, and is 0 before the first cycle.")
+fvs.vars = fvs.vars.df %>% 
+  flextable() %>% 
+  bold.names(j = 5, fvs.vars.df[[5]]) %>% 
+  bold(j = 3, part = "body") %>% 
+  set_caption(caption = 'FVS variables named in the text',
+              style = 'Table Caption',
+              autonum = run_autonum(seq_id = "tab", bkm = "tab_fvs_vars")) %>%
   set_table_properties(layout = "autofit", width = 1)
 
 
@@ -258,23 +312,27 @@ Management activities are scheduled by year, projection cycle or by condition us
 
 ### Tree data storage and access
 
-Individual tree record data is stored in arrays within the common block ARRAYS and updated as the projection progresses. Tree records are stored in input order, not sorted order. The number of tree records currently in the simulation is carried in the variable ITRN in the common block CONTRL. Each tree record has an internal sequence number from 1 to ITRN that serves as the storage index into all tree arrays. For example, the diameter for the tree at position 5 is in DBH(5), its height in HT(5) and its expansion factor in PROB(5).
+Individual tree record data is stored in arrays within the common block **ARRAYS** and updated as the projection progresses. Tree records are stored in input order, not sorted order. The number of tree records currently in the simulation is carried in the variable **ITRN** in the common block **CONTRL**. Each tree record has an internal sequence number from 1 to **ITRN** that serves as the storage index into all tree arrays. For example, the diameter for the tree at position 5 is in **DBH**(5), its height in **HT**(5) and its expansion factor in **PROB**(5).
 
-PROB(*i*) — the number of trees per acre that tree record *i* represents — is the key per-tree scalar used throughout the model. Mortality reduces PROB(*i*); harvesting also reduces it. Stand-level statistics are computed by summing across all ITRN tree records weighted by PROB(*i*). In rFVS this variable is exposed as the `tpa` tree attribute.
+**PROB**(*i*) — the number of trees per acre that tree record *i* represents — is the key per-tree scalar used throughout the model. Mortality reduces **PROB**(*i*); harvesting also reduces it. Stand-level statistics are computed by summing across all **ITRN** tree records weighted by **PROB**(*i*). In rFVS this variable is exposed as the `tpa` tree attribute.
 
-Three arrays support access patterns beyond simple 1-to-ITRN loops:
+Three arrays support access patterns beyond simple 1-to-**ITRN** loops:
 
-- **IND(*i*)**: integer pointers to tree data array locations, sorted in descending diameter order. IND(1) points to the record of the largest diameter tree.
+- **IND(*i*)**: integer pointers to tree data array locations, sorted in descending diameter order. **IND**(1) points to the record of the largest diameter tree.
 - **IND1(*k*)**: partitioned into contiguous species sectors where each sector contains the internal sequence numbers for all records of one species.
-- **ISCT(*i*,*j*)**: companion to IND1; ISCT(*i*,1) and ISCT(*i*,2) give the first and last positions within IND1 for species *i*. If no records exist for species *i*, both values are zero. This structure allows growth loops to retrieve species-specific coefficients once and then iterate only over records of that species.
+- **ISCT(*i*,*j*)**: companion to **IND1**; **ISCT**(*i*,1) and **ISCT**(*i*,2) give the first and last positions within **IND1** for species *i*. If no records exist for species *i*, both values are zero. This structure allows growth loops to retrieve species-specific coefficients once and then iterate only over records of that species.
+
+The table below lists the FVS variables named in this document. Input names are columns of the `FVS_TreeInit` table, output names are columns of the `FVS_Treelist` table (Crookston et al. 2003) and rFVS names are the attribute or variable names used by the rFVS functions. A blank cell means that the variable has no such name.
+
+`r fvs.vars`
 
 ### The main FVS subroutine
 
-The top-level routine PROGRAM MAIN calls `fvsSetCmdLine` to retrieve command line options (keyword file name, restart file name, stop point parameters) and then calls subroutine FVS, which orchestrates all other subroutines. PROGRAM MAIN is the only routine that contains FORTRAN STOP statements. This structure, separating MAIN from subroutine FVS, was introduced around 2010 specifically to support use of FVS as a shared library callable by external programs such as rFVS.
+The top-level routine PROGRAM **MAIN** calls `fvsSetCmdLine` to retrieve command line options (keyword file name, restart file name, stop point parameters) and then calls subroutine **FVS**, which orchestrates all other subroutines. PROGRAM **MAIN** is the only routine that contains FORTRAN STOP statements. This structure, separating **MAIN** from subroutine **FVS**, was introduced around 2010 specifically to support use of FVS as a shared library callable by external programs such as rFVS.
 
-During the projection initialization phase, subroutine FVS: checks command line options and return/restart codes; opens required input and output files; initializes parameters to defaults; processes all keyword records; sets up the projection cycling array; initializes extension files; establishes the initial species sort; expands tree data to a per-acre basis based on the sample design; calibrates internal equations to the input data; flags best trees for the regeneration establishment model; computes initial tree-level variables (volumes, crown width); computes initial stand-level variables (basal area per acre); computes initial percentile distributions; assigns example trees to output arrays; and writes initial output data. A logical variable LSTART is set to .TRUE. during initialization and .FALSE. upon completion; it is used extensively during model calibration to control program logic flow.
+During the projection initialization phase, subroutine **FVS**: checks command line options and return/restart codes; opens required input and output files; initializes parameters to defaults; processes all keyword records; sets up the projection cycling array; initializes extension files; establishes the initial species sort; expands tree data to a per-acre basis based on the sample design; calibrates internal equations to the input data; flags best trees for the regeneration establishment model; computes initial tree-level variables (volumes, crown width); computes initial stand-level variables (basal area per acre); computes initial percentile distributions; assigns example trees to output arrays; and writes initial output data. A logical variable **LSTART** is set to .TRUE. during initialization and .FALSE. upon completion; it is used extensively during model calibration to control program logic flow.
 
-During the projection cycling phase, subroutine FVS calls subroutines to estimate tree growth and mortality, process management requests, establish regeneration and write output. During the summarization phase it produces final reports. FVS then returns to its caller (PROGRAM MAIN, or rFVS) after each stand and is called again for the next stand.
+During the projection cycling phase, subroutine **FVS** calls subroutines to estimate tree growth and mortality, process management requests, establish regeneration and write output. During the summarization phase it produces final reports. FVS then returns to its caller (PROGRAM **MAIN**, or rFVS) after each stand and is called again for the next stand.
 
 
 ## Start-stop logic
@@ -303,92 +361,92 @@ FVS stops at every defined stop point (1 through 7) it encounters in the process
 
 **Stop point code 7: After input read, before missing value imputation**
 
-*Invoked from:* subroutine FVS, after subroutine NOTRE has loaded the tree records (and after the pest model initialization that follows it: RDMN1, MPSDLP and DFBINV) and before subroutine CRATET is called. This stop point occurs once per stand, with the cycle counter set to 1. When FVS resumes, it continues just before CRATET, so values set here are in place when imputation and calibration run.
+*Invoked from:* subroutine **FVS**, after subroutine **NOTRE** has loaded the tree records (and after the pest model initialization that follows it: **RDMN1**, **MPSDLP** and **DFBINV**) and before subroutine **CRATET** is called. This stop point occurs once per stand, with the cycle counter set to 1. When FVS resumes, it continues just before **CRATET**, so values set here are in place when imputation and calibration run.
 
-Observed tree measurement data as read from the input file or database is available. DBH(*i*), HT(*i*), ICR(*i*), PROB(*i*) and ISP(*i*) are populated for all ITRN tree records, but heights and crown ratios that were absent in the input are still missing (coded as 0 or flag values). Growth increments DG and HTG are not yet defined. Volumes CFV, MCFV, BFV are zero. Stand-level variables (basal area, CCF, SDI) have not yet been computed. The common block ARRAYS is partially populated.
+Observed tree measurement data as read from the input file or database is available. **DBH**(*i*), **HT**(*i*), **ICR**(*i*), **PROB**(*i*) and **ISP**(*i*) are populated for all **ITRN** tree records, but heights and crown ratios that were absent in the input are still missing (coded as 0 or flag values). Growth increments **DG** and **HTG** are not yet defined. Volumes **CFV**, **MCFV**, **BFV** are zero. Stand-level variables (basal area, CCF, SDI) have not yet been computed. The common block **ARRAYS** is partially populated.
 
-Dubbed heights and crown ratios, calibrated growth multipliers, percentile arrays PCT and PTBALT, stand density metrics and volumes are not yet available. Setting volumes, growth increments or percentile-dependent attributes at this point has no effect as they are overwritten by subsequent initialization.
+Dubbed heights and crown ratios, calibrated growth multipliers, percentile arrays **PCT** and **PTBALT**, stand density metrics and volumes are not yet available. Setting volumes, growth increments or percentile-dependent attributes at this point has no effect as they are overwritten by subsequent initialization.
 
 The Acadian variant integration uses stop point code 7 to identify trees requiring height and crown ratio imputation, fetching those records before FVS attempts its own dubbing, then supplying R-computed values at stop point code 1. Stop point 7 is the only stop point that occurs during the projection initialization phase.
 
 
 **Stop point code 1: Before first event monitor call (before-thinning phase)**
 
-*Invoked from:* subroutine GRINCR, before subroutine EVMON is called with IPHASE=1. In every cycle GRINCR first applies the SETSITE activities (site index and SDI maximum changes), sets up the extension models and computes stand density index (SDICAL, SDICLS), forest type (SILFTY) and structural stage (SSTAGE) before it reaches this stop point. In cycle 1 the stop point also follows the model calibration done by subroutine CRATET during initialization.
+*Invoked from:* subroutine **GRINCR**, before subroutine **EVMON** is called for phase 1 (**IPHASE**=1). In every cycle **GRINCR** first applies the SETSITE activities (site index and SDI maximum changes), sets up the extension models and computes stand density index (**SDICAL**, **SDICLS**), forest type (**SILFTY**) and structural stage (**SSTAGE**) before it reaches this stop point. In cycle 1 the stop point also follows the model calibration done by subroutine **CRATET** during initialization.
 
-Full initialization is complete. All tree attributes are defined including dubbed heights, crown ratios calibrated to input data and volume estimates (CFV, MCFV, BFV) computed by subroutine VOLS. Stand density variables including basal area per acre, crown competition factor (CCF) and SDI are current. Percentile arrays PCT(*i*) and PTBALT(*i*) are populated. The IND, IND1 and ISCT sort arrays are established. Before-thinning event monitor variables in groups 1, 3 and 4 (TSTV1, TSTV3 and TSTV4) have not yet been loaded for this cycle — that occurs inside EVMON.
+Full initialization is complete. All tree attributes are defined including dubbed heights, crown ratios calibrated to input data and volume estimates (**CFV**, **MCFV**, **BFV**) computed by subroutine **VOLS**. Stand density variables including basal area per acre, crown competition factor (CCF) and SDI are current. Percentile arrays **PCT**(*i*) and **PTBALT**(*i*) are populated. The **IND**, **IND1** and **ISCT** sort arrays are established. Before-thinning event monitor variables in groups 1, 3 and 4 (**TSTV1**, **TSTV3** and **TSTV4**) have not yet been loaded for this cycle — that occurs inside **EVMON**.
 
-In cycle 1 the before-thinning variables (TSTV1) have not been loaded; in later cycles they hold the previous cycle's values. Growth increments DG and HTG contain zero or prior-cycle values, as they have not been estimated for the current cycle. Mortality (WK2) is not yet computed.
+In cycle 1 the before-thinning variables (**TSTV1**) have not been loaded; in later cycles they hold the previous cycle's values. Growth increments **DG** and **HTG** contain zero or prior-cycle values, as they have not been estimated for the current cycle. Mortality (**WK2**) is not yet computed.
 
 This stop point can be used to supply imputed heights and crown ratios to replace FVS dubbing (as in Acadian), inspect the calibrated tree list, set species-level multipliers before growth begins and add or modify activities with `fvsAddActivity` before the event monitor evaluates conditions. Note that at stop point code 1 the initial tree list has already been written to the database. Heights and crown ratios imputed outside of FVS are therefore used in subsequent FVS calculations, but those values do not appear in the output database.
 
 *rFVS Get calls:* `fvsGetTreeAttrs` (all selected attributes). `fvsGetSpeciesAttrs`. `fvsGetDims`. `fvsGetStandIDs`. `fvsGetEventMonitorVariables` returns before-thinning variables only if cycle ≥2 (populated from previous cycle); values are not yet refreshed for the current cycle at this point.
 
-*rFVS Set calls:* `fvsSetTreeAttrs` (ht, cratio, tpa, dbh, age, mgmtcd). `fvsSetSpeciesAttrs` (growth multipliers, SDI maxima, site indices; values set here are applied after this cycle's SETSITE processing). `fvsSetEventMonitorVariables` (user-defined TSTV5 variables). `fvsAddActivity`.
+*rFVS Set calls:* `fvsSetTreeAttrs` (ht, cratio, tpa, dbh, age, mgmtcd). `fvsSetSpeciesAttrs` (growth multipliers, SDI maxima, site indices; values set here are applied after this cycle's SETSITE processing). `fvsSetEventMonitorVariables` (user-defined **TSTV5** variables). `fvsAddActivity`.
 
 **Stop point code 2: After first event monitor call, before thinning**
 
-*Invoked from:* subroutine GRINCR, after EVMON returns from the before-thinning phase (IPHASE=1) and before subroutine CUTS is called.
+*Invoked from:* subroutine **GRINCR**, after **EVMON** returns from the before-thinning phase (**IPHASE**=1) and before subroutine **CUTS** is called.
 
-At this stop point before-thinning event monitor variables in groups 1, 3, 4 and 5 (TSTV1, TSTV3, TSTV4 and TSTV5) are now loaded and evaluated. Condition-based activities triggered by the before-thinning event monitor have been posted to the activity schedule. The tree list still reflects the beginning-of-cycle composition; no thinning has occurred. Growth increments and mortality not yet computed. After-thinning stand density statistics not yet updated.
+At this stop point before-thinning event monitor variables in groups 1, 3, 4 and 5 (**TSTV1**, **TSTV3**, **TSTV4** and **TSTV5**) are now loaded and evaluated. Condition-based activities triggered by the before-thinning event monitor have been posted to the activity schedule. The tree list still reflects the beginning-of-cycle composition; no thinning has occurred. Growth increments and mortality not yet computed. After-thinning stand density statistics not yet updated.
 
-This stop point can be used for inspecting or overriding event monitor variable values before thinning executes; conditionally adding or canceling activities based on external logic before CUTS runs.
+This stop point can be used for inspecting or overriding event monitor variable values before thinning executes; conditionally adding or canceling activities based on external logic before **CUTS** runs.
 
-*rFVS Get calls:* `fvsGetTreeAttrs` (all selected attributes). `fvsGetEventMonitorVariables` (before-thinning TSTV1 variables: year, atpa, aba, sdi, ccf, structural stage variables, user-defined).
+*rFVS Get calls:* `fvsGetTreeAttrs` (all selected attributes). `fvsGetEventMonitorVariables` (before-thinning **TSTV1** variables: year, atpa, aba, sdi, ccf, structural stage variables, user-defined).
 
-*rFVS Set calls:* `fvsSetEventMonitorVariables` (TSTV5 user-defined variables). `fvsSetTreeAttrs`. `fvsAddActivity` (activities posted here are visible to CUTS for this cycle).
+*rFVS Set calls:* `fvsSetEventMonitorVariables` (**TSTV5** user-defined variables). `fvsSetTreeAttrs`. `fvsAddActivity` (activities posted here are visible to **CUTS** for this cycle).
 
 **Stop point code 3: Before second event monitor call (after-thinning phase)**
 
-*Invoked from:* subroutine GRINCR, after subroutine CUTS and the post-thinning density update complete, and before EVMON is called with IPHASE=2.
+*Invoked from:* subroutine **GRINCR**, after subroutine **CUTS** and the post-thinning density update complete, and before **EVMON** is called for phase 2 (**IPHASE**=2).
 
-At this stop point thinning has been applied. PROB(*i*) values are reduced for cut trees; records thinned to zero have been deleted by TREDEL and the IND, IND1, ISCT arrays rebuilt by SPESRT and RDPSRT. When trees were removed, DENSE has recomputed the stand density statistics (basal area and CCF). In every case the post-thinning stand density index (SDICAL and SDICLS), forest type (SILFTY) and structural stage (SSTAGE) have been computed. Removed volume tallies and cut tree lists are finalized. The event monitor has not yet loaded the after-thinning variables (TSTV2). Growth increments and mortality have not yet been computed.
+At this stop point thinning has been applied. **PROB**(*i*) values are reduced for cut trees; records thinned to zero have been deleted by **TREDEL** and the **IND**, **IND1**, **ISCT** arrays rebuilt by **SPESRT** and **RDPSRT**. When trees were removed, **DENSE** has recomputed the stand density statistics (basal area and CCF). In every case the post-thinning stand density index (**SDICAL** and **SDICLS**), forest type (**SILFTY**) and structural stage (**SSTAGE**) have been computed. Removed volume tallies and cut tree lists are finalized. The event monitor has not yet loaded the after-thinning variables (**TSTV2**). Growth increments and mortality have not yet been computed.
 
-Stop point code 3 is useful for inspecting the post-harvest tree list before the after-thinning event monitor evaluates conditions; applying custom post-harvest adjustments to PROB or other tree attributes before growth estimation.
+Stop point code 3 is useful for inspecting the post-harvest tree list before the after-thinning event monitor evaluates conditions; applying custom post-harvest adjustments to **PROB** or other tree attributes before growth estimation.
 
-*rFVS Get calls:* `fvsGetTreeAttrs` (id, species, tpa, dbh, ht, cratio, crwdth, volumes, plot, plotsize, mgmtcd); tpa reflects the post-harvest expansion factors. `fvsGetDims` (ntrees reflects post-harvest count). `fvsGetEventMonitorVariables` (before-thinning TSTV1 variables remain available; TSTV2 not yet loaded).
+*rFVS Get calls:* `fvsGetTreeAttrs` (id, species, tpa, dbh, ht, cratio, crwdth, volumes, plot, plotsize, mgmtcd); tpa reflects the post-harvest expansion factors. `fvsGetDims` (ntrees reflects post-harvest count). `fvsGetEventMonitorVariables` (before-thinning **TSTV1** variables remain available; **TSTV2** not yet loaded).
 
-*rFVS Set calls:* `fvsSetTreeAttrs` (tpa, dbh, ht, cratio, mgmtcd). `fvsSetEventMonitorVariables` (TSTV5). `fvsAddActivity`.
+*rFVS Set calls:* `fvsSetTreeAttrs` (tpa, dbh, ht, cratio, mgmtcd). `fvsSetEventMonitorVariables` (**TSTV5**). `fvsAddActivity`.
 
 **Stop point code 4: After second event monitor call, before growth estimation**
 
-*Invoked from:* subroutine GRINCR, after EVMON returns from the after-thinning phase (IPHASE=2) and before subroutine DGDRIV is called to begin large-tree diameter growth estimation.
+*Invoked from:* subroutine **GRINCR**, after **EVMON** returns from the after-thinning phase (**IPHASE**=2) and before subroutine **DGDRIV** is called to begin large-tree diameter growth estimation.
 
-At this stop point after-thinning event monitor variables in groups 2 and 5 (TSTV2 and TSTV5) are now loaded and evaluated. Any condition-based activities triggered by the after-thinning event monitor have been posted. Tree list and stand density reflect post-harvest conditions. Growth increments (DG, HTG) not yet estimated for the current cycle. Mortality (WK2) not yet computed. WK2 currently holds values from the previous cycle or zero.
+At this stop point after-thinning event monitor variables in groups 2 and 5 (**TSTV2** and **TSTV5**) are now loaded and evaluated. Any condition-based activities triggered by the after-thinning event monitor have been posted. Tree list and stand density reflect post-harvest conditions. Growth increments (**DG**, **HTG**) not yet estimated for the current cycle. Mortality (**WK2**) not yet computed. **WK2** currently holds values from the previous cycle or zero.
 
 Stop point code 4 is the final opportunity to adjust species-level growth multipliers or tree attributes before diameter and height growth estimation begins. Useful for injecting climate-based or disturbance-based growth modifiers that should apply to the current cycle's growth calculation.
 
-*rFVS Get calls:* `fvsGetTreeAttrs` (all selected attributes; dg and htg reflect prior-cycle or zero values). `fvsGetEventMonitorVariables` (TSTV1 and TSTV2 variables). `fvsGetSpeciesAttrs`.
+*rFVS Get calls:* `fvsGetTreeAttrs` (all selected attributes; dg and htg reflect prior-cycle or zero values). `fvsGetEventMonitorVariables` (**TSTV1** and **TSTV2** variables). `fvsGetSpeciesAttrs`.
 
-*rFVS Set calls:* `fvsSetSpeciesAttrs` (baimult, htgmult, mortmult, regdmult, reghmult — these multipliers are applied inside DGDRIV, HTGF, REGENT and MORTS which have not yet run). `fvsSetTreeAttrs` (dbh, ht, cratio, tpa before growth runs). `fvsSetEventMonitorVariables`.
+*rFVS Set calls:* `fvsSetSpeciesAttrs` (baimult, htgmult, mortmult, regdmult, reghmult — these multipliers are applied inside **DGDRIV**, **HTGF**, **REGENT** and **MORTS** which have not yet run). `fvsSetTreeAttrs` (dbh, ht, cratio, tpa before growth runs). `fvsSetEventMonitorVariables`.
 
 **Stop point code 5: After growth and mortality computation, before application**
 
-*Invoked from:* subroutine GRADD, after subroutine GRINCR returns (growth and mortality estimation complete, record tripling and fertilizer adjustments applied) and before subroutine UPDATE is called to apply increments to the tree arrays. Before this stop point GRADD has already applied the insect, fire and disease adjustments (MPBCUP, DFBDRV, MISTOE, TMCOUP, BWECUP, FMMAIN/FMKILL, BRTREG, RDTREG), HTGSTP and SVMORT, so values set here are applied after those models.
+*Invoked from:* subroutine **GRADD**, after subroutine **GRINCR** returns (growth and mortality estimation complete, record tripling and fertilizer adjustments applied) and before subroutine **UPDATE** is called to apply increments to the tree arrays. Before this stop point **GRADD** has already applied the insect, fire and disease adjustments (**MPBCUP**, **DFBDRV**, **MISTOE**, **TMCOUP**, **BWECUP**, **FMMAIN**/**FMKILL**, **BRTREG**, **RDTREG**), **HTGSTP** and **SVMORT**, so values set here are applied after those models.
 
-At this stop point DG(*i*) holds the cycle-length diameter growth estimate for each tree record. HTG(*i*) holds the cycle-length height growth estimate. WK2(*i*) holds trees per acre predicted to die (mortality) for each tree record. DBH(*i*) and HT(*i*) still reflect beginning-of-cycle values; UPDATE has not yet been called. UPDATE adds HTG to HT, subtracts WK2 from PROB (never more than the record's PROB) and adds DG divided by the bark ratio to DBH. Volumes (CFV, MCFV, BFV) reflect beginning-of-cycle conditions. If record tripling has occurred, ITRN is expanded and the additional triple records are present in the tree arrays. Crown ratio change has not yet been computed. Regeneration has not been added.
+At this stop point **DG**(*i*) holds the cycle-length diameter growth estimate for each tree record. **HTG**(*i*) holds the cycle-length height growth estimate. **WK2**(*i*) holds trees per acre predicted to die (mortality) for each tree record. **DBH**(*i*) and **HT**(*i*) still reflect beginning-of-cycle values; **UPDATE** has not yet been called. **UPDATE** adds **HTG** to **HT**, subtracts **WK2** from **PROB** (never more than the record's **PROB**) and adds **DG** divided by the bark ratio to **DBH**. Volumes (**CFV**, **MCFV**, **BFV**) reflect beginning-of-cycle conditions. If record tripling has occurred, **ITRN** is expanded and the additional triple records are present in the tree arrays. Crown ratio change has not yet been computed. Regeneration has not been added.
 
-This is the primary stop point for replacing or modifying FVS growth and mortality estimates before they are committed to the tree arrays. The Acadian integration uses this stop point to fetch DG, HTG and WK2, replace them with Acadian-computed values and push them back before resuming. Setting dg=0, htg=0 and mort=0 suppresses all FVS-computed growth and mortality for the cycle.
+This is the primary stop point for replacing or modifying FVS growth and mortality estimates before they are committed to the tree arrays. The Acadian integration uses this stop point to fetch **DG**, **HTG** and **WK2**, replace them with Acadian-computed values and push them back before resuming. Setting dg=0, htg=0 and mort=0 suppresses all FVS-computed growth and mortality for the cycle.
 
 *rFVS Get calls:* `fvsGetTreeAttrs` (id, species, tpa, dbh, ht, cratio, dg, htg, mort, age, plot, ptbalt, bapctile — all meaningful here; volumes reflect start of cycle values). `fvsGetDims` (ntrees includes tripled records if tripling is active). `fvsGetEventMonitorVariables`.
 
-*rFVS Set calls:* `fvsSetTreeAttrs` (mort/WK2, dg/DG, htg/HTG are the primary targets; setting dbh or ht here modifies the starting value that UPDATE will then increment (ht by htg, and dbh by dg divided by the bark ratio)). `fvsSetEventMonitorVariables`.
+*rFVS Set calls:* `fvsSetTreeAttrs` (mort/**WK2**, dg/**DG**, htg/**HTG** are the primary targets; setting dbh or ht here modifies the starting value that **UPDATE** will then increment (ht by htg, and dbh by dg divided by the bark ratio)). `fvsSetEventMonitorVariables`.
 
 **Stop point code 6: Before regeneration establishment (ESTAB)**
 
-*Invoked from:* subroutine GRADD, after subroutine UPDATE has applied growth and mortality increments and recomputed stand statistics, and before subroutine ESNUTR calls ESTAB to run the regeneration establishment model.
+*Invoked from:* subroutine **GRADD**, after subroutine **UPDATE** has applied growth and mortality increments and recomputed stand statistics, and before subroutine **ESNUTR** calls **ESTAB** to run the regeneration establishment model.
 
-At this stop point DBH(*i*) and HT(*i*) reflect end of cycle values with growth applied, and PROB(*i*) has been reduced by mortality. Volumes (CFV, MCFV, BFV) are recomputed by UPDATE via VOLS, which is called after HT and PROB are updated and before DBH is advanced by DG. Tree ages (age, stored in ABIRTH) have already been increased by the cycle length, so age is an end of cycle value here; at stop point codes 1 through 5 it has not yet been increased for the current cycle. The tree records have been re-sorted by diameter (RDPSRT) and the stand density statistics (basal area, CCF, PCT) recomputed by DENSE. The insect, fire and disease adjustments were applied before stop point code 5 (see stop point code 5). Not yet done: regeneration (CLAUESTB, then ESNUTR, which runs ESTAB and appends the new regeneration records to the tree list), crown ratio change (CROWN) and the update of crown widths. After ESTAB, GRADD updates the SVS visualization, calculates economic values (ECCALC) and recomputes stand density (DENSE) before CROWN.
+At this stop point **DBH**(*i*) and **HT**(*i*) reflect end of cycle values with growth applied, and **PROB**(*i*) has been reduced by mortality. Volumes (**CFV**, **MCFV**, **BFV**) are recomputed by **UPDATE** via **VOLS**, which is called after **HT** and **PROB** are updated and before **DBH** is advanced by **DG**. Tree ages (age, stored in **ABIRTH**) have already been increased by the cycle length, so age is an end of cycle value here; at stop point codes 1 through 5 it has not yet been increased for the current cycle. The tree records have been re-sorted by diameter (**RDPSRT**) and the stand density statistics (basal area, CCF, **PCT**) recomputed by **DENSE**. The insect, fire and disease adjustments were applied before stop point code 5 (see stop point code 5). Not yet done: regeneration (**CLAUESTB**, then **ESNUTR**, which runs **ESTAB** and appends the new regeneration records to the tree list), crown ratio change (**CROWN**) and the update of crown widths. After **ESTAB**, **GRADD** updates the SVS visualization, calculates economic values (**ECCALC**) and recomputes stand density (**DENSE**) before **CROWN**.
 
-Stop point code 6 is useful for adding ingrowth tree records via `fvsAddTrees` before ESTAB runs; modifying post-growth tree attributes or volumes; inspecting end of cycle stand conditions before regeneration is added. The Acadian integration uses this stop point to add ingrowth records and optionally override volume estimates.
+Stop point code 6 is useful for adding ingrowth tree records via `fvsAddTrees` before **ESTAB** runs; modifying post-growth tree attributes or volumes; inspecting end of cycle stand conditions before regeneration is added. The Acadian integration uses this stop point to add ingrowth records and optionally override volume estimates.
 
-*rFVS Get calls:* `fvsGetTreeAttrs` (all selected attributes; dbh, ht and tpa reflect end of cycle values; volumes are the values computed in UPDATE). `fvsGetDims`. `fvsGetSummary` (rows up to the start of the current cycle; the end of cycle row is written after the cycle completes). `fvsGetEventMonitorVariables`.
+*rFVS Get calls:* `fvsGetTreeAttrs` (all selected attributes; dbh, ht and tpa reflect end of cycle values; volumes are the values computed in **UPDATE**). `fvsGetDims`. `fvsGetSummary` (rows up to the start of the current cycle; the end of cycle row is written after the cycle completes). `fvsGetEventMonitorVariables`.
 
-*rFVS Set calls:* `fvsAddTrees` (add ingrowth records before ESTAB runs). `fvsSetTreeAttrs` (volumes via tcuft/mcuft/bdft can be overridden here; tpa, dbh, ht). `fvsSetEventMonitorVariables`.
+*rFVS Set calls:* `fvsAddTrees` (add ingrowth records before **ESTAB** runs). `fvsSetTreeAttrs` (volumes via tcuft/mcuft/bdft can be overridden here; tpa, dbh, ht). `fvsSetEventMonitorVariables`.
 
 **End of stand (restart code 100)**
 
-After the last cycle of a stand, FVS calls `fvsStopPoint` with the internal location code -1. This stop is always taken, whatever stop point was requested, and it sets the restart code to 100. FVS first completes the stand's final output (DISPLY and GENPRT) and then returns to R; the next call to `fvsRun` continues with the next stand. `fvsGetRestartcode` returns 100 at this point, and this is the stop used by the SimEnd block of `fvsInteractRun`.
+After the last cycle of a stand, FVS calls `fvsStopPoint` with the internal location code -1. This stop is always taken, whatever stop point was requested, and it sets the restart code to 100. FVS first completes the stand's final output (**DISPLY** and **GENPRT**) and then returns to R; the next call to `fvsRun` continues with the next stand. `fvsGetRestartcode` returns 100 at this point, and this is the stop used by the SimEnd block of `fvsInteractRun`.
 
 ### Stop point years
 
@@ -402,15 +460,15 @@ The stop point year (`stopPointYear` in `fvsRun`) controls in which projection c
 
 When FVS stops and returns control to R, the entire FVS memory state is preserved in COMMON blocks, allowing seamless continuation from the exact stopping point. This enables modification of tree attributes, stand conditions or other FVS variables before resuming simulation. Any variable whose value must survive across a stop/restart boundary must reside in a COMMON block; local subroutine variables are not preserved.
 
-Stop/restart control variables are stored in the common block GLBLCNTL. The key internal subroutines governing stop/restart flow are:
+Stop/restart control variables are stored in the common block **GLBLCNTL**. The key internal subroutines governing stop/restart flow are:
 
-- **fvsStopPoint**: Called from within FVS (e.g., subroutine GRADD) with a location code corresponding to the current stop point. Compares that code against the requested stop point and returns a flag indicating whether stopping was requested. After a stop point returns, the calling subroutine also tests the FVS return code (`fvsGetRtnCode`) and returns up the call stack if it is not 0.
-- **fvsGetRestartCode**: Called at the beginning of subroutines that contain stop points (GRINCR, TREGRO, GRADD) to retrieve the prior stop point code, allowing the subroutine to jump ahead to where it previously left off rather than re-executing already-completed calculations. It returns 0 whenever the FVS return code is not 0.
-- **getAmStopping**: An entry point within CMDLINE called by a subroutine (e.g., TREGRO) after a called subroutine (e.g., GRINCR) returns, to determine whether that return was caused by a stop point rather than normal completion.
-- **fvsGetRtnCode**: Returns the current integer return code stored in GLBLCNTL. Subroutines use this to detect fatal error states and propagate returns up the call stack without executing a FORTRAN STOP. At the R level, `fvsRun` exposes an extended version of this code that includes -1 (FVS not yet started), in addition to the three FORTRAN-level codes.
-- **fvsSetRtnCode**: Sets the return code in GLBLCNTL to one of three values: 0 (all OK), 1 (error — FVS should not be called again until reset with new input) or 2 (run has ended — new input can be specified). No other values are valid. Fatal errors detected anywhere in the call stack set the code to 1 via `fvsSetRtnCode` and then return rather than calling FORTRAN STOP, which would terminate the host R session.
+- `fvsStopPoint`: Called from within FVS (e.g., subroutine **GRADD**) with a location code corresponding to the current stop point. Compares that code against the requested stop point and returns a flag indicating whether stopping was requested. After a stop point returns, the calling subroutine also tests the FVS return code (`fvsGetRtnCode`) and returns up the call stack if it is not 0.
+- `fvsGetRestartCode`: Called at the beginning of subroutines that contain stop points (**GRINCR**, **TREGRO**, **GRADD**) to retrieve the prior stop point code, allowing the subroutine to jump ahead to where it previously left off rather than re-executing already-completed calculations. It returns 0 whenever the FVS return code is not 0.
+- **getAmStopping**: An entry point in `fvsStopPoint`, called by a subroutine (e.g., **TREGRO**) after a called subroutine (e.g., **GRINCR**) returns, to determine whether that return was caused by a stop point rather than normal completion.
+- `fvsGetRtnCode`: Returns the current integer return code stored in **GLBLCNTL**. Subroutines use this to detect fatal error states and propagate returns up the call stack without executing a FORTRAN STOP. At the R level, `fvsRun` exposes an extended version of this code that includes -1 (FVS not yet started), in addition to the three FORTRAN-level codes.
+- `fvsSetRtnCode`: Sets the return code in **GLBLCNTL** to one of three values: 0 (all OK), 1 (error — FVS should not be called again until reset with new input) or 2 (run has ended — new input can be specified). No other values are valid. Fatal errors detected anywhere in the call stack set the code to 1 via `fvsSetRtnCode` and then return rather than calling FORTRAN STOP, which would terminate the host R session.
 
-When FVS is called again after a stop, subroutines FVS, TREGRO, GRINCR and GRADD read the restart code (`fvsGetRestartCode`) and jump to the point below, skipping the work already done:
+When FVS is called again after a stop, subroutines **FVS**, **TREGRO**, **GRINCR** and **GRADD** read the restart code (`fvsGetRestartCode`) and jump to the point below, skipping the work already done:
 
 `r rfvs.restart.pts`
 
@@ -1984,6 +2042,8 @@ fvsSetTreeAttrs(vars)
 
 
 ## References
+
+Crookston, Nicholas L.; Gammel, Dennis L.; Rebain, Stephanie; Robinson, Donald; Keyser, Chad E.; Dahl, Christopher A.; David, Lance R.; Shettles, Michael A. 2003 (revised June 11, 2026). Users Guide to the Database Extension of the Forest Vegetation Simulator Version 3.0. Internal Rep. Fort Collins, CO: U.S. Department of Agriculture, Forest Service, Forest Management Service Center. 72p.
 
 Dixon, Gary E. comp. 2002. Essential FVS: A user's guide to the Forest Vegetation Simulator. Internal Report. Fort Collins, CO: U.S. Department of Agriculture, Forest Service, Forest Management Service Center. 240p. (Revised: June 11, 2026)
 
