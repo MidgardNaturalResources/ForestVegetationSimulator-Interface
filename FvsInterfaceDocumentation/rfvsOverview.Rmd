@@ -1,5 +1,10 @@
 ---
 title: "rFVS overview and user guide"
+author:
+  - name: Nicholas Crookston
+    affiliation: Retired USDA Forest Service, Moscow, ID
+  - name: Benjamin Rice
+    affiliation: Midgard Natural Resources
 date: "`r Sys.Date()`"
 output:
   html_document:
@@ -218,9 +223,9 @@ Following is a brief overview of rFVS and examples of use cases. This document a
 
 ## History
 
-rFVS was developed as part of the broader FVS Application Program Interface (API) initiative to enable interaction between FVS and external programming languages (USDA Forest Service 2025a). The most notable early application of rFVS was the integration of the Acadian growth model, FVS-ACD, which integrates the Acadian growth, ingrowth and mortality calculations with the FVS Northeast variant (FVS-NE). 
+rFVS was developed as part of the broader FVS Application Program Interface (API) initiative to enable interaction between FVS and external programming languages (USDA Forest Service 2025a). The most notable early application of rFVS was the integration of the Acadian growth model, FVS-ACD, which integrates the Acadian growth, ingrowth and mortality calculations with the FVS Northeast variant (FVS-NE). This integration approach has since been adopted for other regional models and custom applications. While this document is concerned with rFVS, this is just one avenue to using the FVS API. The Fortran and C API calls can be used from other languages. This affords a lot of flexibility in interacting with FVS. We are aware of uses in Python and C# but currently R is the only supported option.
 
-The rFVS system is currently housed in a GitHub repository maintained by the USDA Forest Service (USDA Forest Service 2025a). This integration approach has since been adopted for other regional models and custom applications. The official rFVS package is distributed through the Forest Vegetation Simulator-Interface repository and is built using standard R package development tools including devtools for documentation, building and installation processes.
+The rFVS system is currently housed in a GitHub repository maintained by the USDA Forest Service (USDA Forest Service 2025a). The official rFVS package is distributed through the Forest Vegetation Simulator-Interface repository and is built using standard R package development tools including devtools for documentation, building and installation processes.
 
 ## Use cases and applications
 
@@ -300,11 +305,11 @@ FVS stops at every defined stop point (1 through 7) it encounters in the process
 
 *Invoked from:* subroutine FVS, after subroutine NOTRE has loaded the tree records (and after the pest model initialization that follows it: RDMN1, MPSDLP and DFBINV) and before subroutine CRATET is called. This stop point occurs once per stand, with the cycle counter set to 1. When FVS resumes, it continues just before CRATET, so values set here are in place when imputation and calibration run.
 
-Raw tree data as read from the input file or database is available. DBH(*i*), HT(*i*), ICR(*i*), PROB(*i*) and ISP(*i*) are populated for all ITRN tree records, but heights and crown ratios that were absent in the input are still missing (coded as 0 or flag values). Growth increments DG and HTG are not yet defined. Volumes CFV, MCFV, BFV are zero. Stand-level variables (basal area, CCF, SDI) have not yet been computed. The common block ARRAYS is partially populated.
+Observed tree measurement data as read from the input file or database is available. DBH(*i*), HT(*i*), ICR(*i*), PROB(*i*) and ISP(*i*) are populated for all ITRN tree records, but heights and crown ratios that were absent in the input are still missing (coded as 0 or flag values). Growth increments DG and HTG are not yet defined. Volumes CFV, MCFV, BFV are zero. Stand-level variables (basal area, CCF, SDI) have not yet been computed. The common block ARRAYS is partially populated.
 
 Dubbed heights and crown ratios, calibrated growth multipliers, percentile arrays PCT and PTBALT, stand density metrics and volumes are not yet available. Setting volumes, growth increments or percentile-dependent attributes at this point has no effect as they are overwritten by subsequent initialization.
 
-The Acadian variant integration uses stop point code 7 to identify trees requiring height and crown ratio imputation, fetching those records before FVS attempts its own dubbing, then supplying R-computed values at stop point code 1. This is the only stop point that occurs during the projection initialization phase.
+The Acadian variant integration uses stop point code 7 to identify trees requiring height and crown ratio imputation, fetching those records before FVS attempts its own dubbing, then supplying R-computed values at stop point code 1. Stop point 7 is the only stop point that occurs during the projection initialization phase.
 
 
 **Stop point code 1: Before first event monitor call (before-thinning phase)**
@@ -317,7 +322,7 @@ In cycle 1 the before-thinning variables (TSTV1) have not been loaded; in later 
 
 This stop point can be used to supply imputed heights and crown ratios to replace FVS dubbing (as in Acadian), inspect the calibrated tree list, set species-level multipliers before growth begins and add or modify activities with `fvsAddActivity` before the event monitor evaluates conditions. Note that at stop point code 1 the initial tree list has already been written to the database. Heights and crown ratios imputed outside of FVS are therefore used in subsequent FVS calculations, but those values do not appear in the output database.
 
-*rFVS Get calls:* `fvsGetTreeAttrs` (all attributes). `fvsGetSpeciesAttrs`. `fvsGetDims`. `fvsGetStandIDs`. `fvsGetEventMonitorVariables` returns before-thinning variables only if cycle ≥ 2 (populated from previous cycle); values are not yet refreshed for the current cycle at this point.
+*rFVS Get calls:* `fvsGetTreeAttrs` (all selected attributes). `fvsGetSpeciesAttrs`. `fvsGetDims`. `fvsGetStandIDs`. `fvsGetEventMonitorVariables` returns before-thinning variables only if cycle ≥2 (populated from previous cycle); values are not yet refreshed for the current cycle at this point.
 
 *rFVS Set calls:* `fvsSetTreeAttrs` (ht, cratio, tpa, dbh, age, mgmtcd). `fvsSetSpeciesAttrs` (growth multipliers, SDI maxima, site indices; values set here are applied after this cycle's SETSITE processing). `fvsSetEventMonitorVariables` (user-defined TSTV5 variables). `fvsAddActivity`.
 
@@ -329,7 +334,7 @@ At this stop point before-thinning event monitor variables in groups 1, 3, 4 and
 
 This stop point can be used for inspecting or overriding event monitor variable values before thinning executes; conditionally adding or canceling activities based on external logic before CUTS runs.
 
-*rFVS Get calls:* `fvsGetTreeAttrs` (all attributes). `fvsGetEventMonitorVariables` (before-thinning TSTV1 variables: year, atpa, aba, sdi, ccf, structural stage variables, user-defined).
+*rFVS Get calls:* `fvsGetTreeAttrs` (all selected attributes). `fvsGetEventMonitorVariables` (before-thinning TSTV1 variables: year, atpa, aba, sdi, ccf, structural stage variables, user-defined).
 
 *rFVS Set calls:* `fvsSetEventMonitorVariables` (TSTV5 user-defined variables). `fvsSetTreeAttrs`. `fvsAddActivity` (activities posted here are visible to CUTS for this cycle).
 
@@ -353,7 +358,7 @@ At this stop point after-thinning event monitor variables in groups 2 and 5 (TST
 
 Stop point code 4 is the final opportunity to adjust species-level growth multipliers or tree attributes before diameter and height growth estimation begins. Useful for injecting climate-based or disturbance-based growth modifiers that should apply to the current cycle's growth calculation.
 
-*rFVS Get calls:* `fvsGetTreeAttrs` (all attributes; dg and htg reflect prior-cycle or zero values). `fvsGetEventMonitorVariables` (TSTV1 and TSTV2 variables). `fvsGetSpeciesAttrs`.
+*rFVS Get calls:* `fvsGetTreeAttrs` (all selected attributes; dg and htg reflect prior-cycle or zero values). `fvsGetEventMonitorVariables` (TSTV1 and TSTV2 variables). `fvsGetSpeciesAttrs`.
 
 *rFVS Set calls:* `fvsSetSpeciesAttrs` (baimult, htgmult, mortmult, regdmult, reghmult — these multipliers are applied inside DGDRIV, HTGF, REGENT and MORTS which have not yet run). `fvsSetTreeAttrs` (dbh, ht, cratio, tpa before growth runs). `fvsSetEventMonitorVariables`.
 
@@ -377,7 +382,7 @@ At this stop point DBH(*i*) and HT(*i*) reflect end of cycle values with growth 
 
 Stop point code 6 is useful for adding ingrowth tree records via `fvsAddTrees` before ESTAB runs; modifying post-growth tree attributes or volumes; inspecting end of cycle stand conditions before regeneration is added. The Acadian integration uses this stop point to add ingrowth records and optionally override volume estimates.
 
-*rFVS Get calls:* `fvsGetTreeAttrs` (all attributes; dbh, ht and tpa reflect end of cycle values; volumes are the values computed in UPDATE). `fvsGetDims`. `fvsGetSummary` (rows up to the start of the current cycle; the end of cycle row is written after the cycle completes). `fvsGetEventMonitorVariables`.
+*rFVS Get calls:* `fvsGetTreeAttrs` (all selected attributes; dbh, ht and tpa reflect end of cycle values; volumes are the values computed in UPDATE). `fvsGetDims`. `fvsGetSummary` (rows up to the start of the current cycle; the end of cycle row is written after the cycle completes). `fvsGetEventMonitorVariables`.
 
 *rFVS Set calls:* `fvsAddTrees` (add ingrowth records before ESTAB runs). `fvsSetTreeAttrs` (volumes via tcuft/mcuft/bdft can be overridden here; tpa, dbh, ht). `fvsSetEventMonitorVariables`.
 
@@ -414,18 +419,20 @@ When FVS is called again after a stop, subroutines FVS, TREGRO, GRINCR and GRADD
 
 ### Package architecture
 
-rFVS and fvsOL are used in FVSOnline, a Shiny web application interface to FVS. rFVS contains the R functions that directly interact with FVS shared libraries while fvsOL provides the interface layer. The interface terms used below (Simulate, View Outputs, Run, and so on) follow the FVS Training Guide (FVS Staff 2021), which describes how to use the interface.
+rFVS and fvsOL are closely related packages. Both are used in FVSOnline, a Shiny web application interface to FVS. rFVS contains the R functions that directly interact with FVS shared libraries, while fvsOL provides the interface layer. The interface terms used below (Simulate, View Outputs, Run, and so on) follow the FVS Training Guide (FVS Staff 2021), which describes how to use the interface. Outside of the FVSOnline interface, rFVS can be used independently of fvsOL.
 
 rFVS functions are called a limited number of times in the interface. The Simulate tabs that define a run (Stands, Time, Components, Select Outputs) and the tabs that display results (View Outputs, Visualize, View On Maps) work on the project databases and on the saved run object, not on the FVS library. The Run tab is where fvsOL hands a run to rFVS. The division of work is:
 
 `r fvsol.roles`
 
 
-rFVS does not build keyword files, does not query or merge the output databases and does not produce the tables, plots or maps in the interface. Those functions are performed by fvsOL, using the databases that FVS writes. rFVS also does not select which variant library is used. In the fvsOL code that builds and runs the simulation, the interface itself calls `fvsLoad`, `fvsSetCmdLine`, `fvsRun`, `fvsGetStandIDs`, `fvsGetSummary` and `fvsSetupSummary`.
+rFVS does not build keyword files, interact with the input or output databases or produce the tables, plots or maps in the interface. Those functions are performed by fvsOL. rFVS also does not select which variant library is used. In the fvsOL code that builds and runs the simulation, the interface itself calls `fvsLoad`, `fvsSetCmdLine`, `fvsRun`, `fvsGetStandIDs`, `fvsGetSummary` and `fvsSetupSummary`.
+
+The fvsOL process flow within FVSOnline depends on a "project" directory, which contains `projectId.txt` that includes the name of the project (often the same name as the directory) and some key data files; `FVSProject.db`, an SQLite database containing the elements of all runs; `FVS_Data.db`, a SQLite database of the FVS input data and `FVSOut.db`, a SQLite database of the FVS output. Each project can contain one or more FVS "runs" with one or more stands. Each simulation of a stand through time is called a simulation case and each case has a unique identity (uuid, universal unique identifier).  
 
 ### From run settings to keyword file
 
-The run definition is stored in a run object (a reference class that is saved in the project database). When a run starts, `writeKeyFile` converts the selected stands, the time settings, the output selections and the components into an FVS keyword file named `[uuid].key`, where `uuid` is the run's identifier. For each stand the file contains `StdIdent`, `StandCN`, `MgmtId`, `InvYear`, the cycle keywords, the output keywords and then the keywords of the stand's components, grouped by FVS extension. The stand and tree records are not written to the keyword file; FVS reads them from the input database. rFVS only receives the name of the keyword file.
+The run definition is stored in a run object (a reference class that is saved in the project database). When a run starts, `writeKeyFile` converts the selected stands, the time settings, the output selections and all other run components into an FVS keyword file named `[uuid].key`, where `uuid` is the run's identifier. For each stand the file contains `StdIdent`, `StandCN`, `MgmtId`, `InvYear`, the cycle keywords, the output keywords and then the keywords of the stand's components, grouped by FVS extension. The stand and tree records are not written to the keyword file; FVS reads them from the input database. rFVS only receives the name of the keyword file.
 
 ### Selecting the FVS variant and library
 
@@ -440,7 +447,7 @@ When the run is started with "Wait for run", fvsOL does the following:
 3. Calls `fvsLoad` and `fvsSetCmdLine("--keywordfile=[uuid].key")` in the child session.
 4. For each stand, calls `fvsRun()` (or the run function of a [custom run script](#custom-run-scripts), described below), then `fvsGetStandIDs()` and `fvsSetupSummary(fvsGetSummary())`. A nonzero FVS return code ends the loop.
 5. Calls `fvsRun()` once more after the last stand.
-6. Scans the FVS output for errors (`extnErrorScan`), merges the run's output database into `FVSOut.db` (`addNewRun2DB`) and plots total cubic foot volume from the summaries returned by rFVS.
+6. Scans the FVS output for errors (`extnErrorScan`), merges the run's output database into `FVSOut.db` (`addNewRun2DB`) and plots total cubic foot volume from the summaries returned by rFVS. As part of this process existing case output in the database is removed and replaced with the new output. This ensures that the output database contains the most recent output without duplication.
 
 `r fvsol.fg.funcs`
 
@@ -591,17 +598,19 @@ if (nrow(results) > 0) {
 
 ## Function reference
 
+The rFVS package help should be viewed as the function authority but here we repeat much of help content and provide some additional depth.
+
 rFVS functions are organized into three basic groups based on their primary purpose: FVS execution, getting information from FVS and sending information to FVS.
 
 ### R function interaction with FVS
 
 The get and set functions reach FVS data through two source files, `apisubs.f` and `apisubsc.c`.
 
-`apisubs.f` is a collection of FORTRAN routines that provide an interface to the shared library version of FVS. It was created in 2011, and routines were added in 2019 so that C functions can pass character strings to FORTRAN. It contains 15 routines: `fvsDimSizes`, `fvsSummary`, `fvsTreeAttr`, `fvsSpeciesAttr`, `fvsEvmonAttr`, `fvsAddTrees`, `fvsSpeciesCode`, `fvsCutTrees` (not implemented; returns 1), `fvsStandID`, `fvsCloseFile`, `fvsAddActivity`, `fvsSVSDimSizes`, `fvsSVSObjData`, `fvsFFEAttrs` and `fvsUnitConversion`. Each is exported by name from the library.
+`apisubs.f` is a collection of FORTRAN routines that provide an interface to the shared library version of FVS. It was created in 2011, and routines were added in 2019 so that C functions can pass character strings to FORTRAN. C is used to pass character data because several years ago the R-Core team removed the ability for the R-to-Fortran interface `.Fortran()` to pass character data. `apisubs.f` contains 15 routines: `fvsDimSizes`, `fvsSummary`, `fvsTreeAttr`, `fvsSpeciesAttr`, `fvsEvmonAttr`, `fvsAddTrees`, `fvsSpeciesCode`, `fvsCutTrees` (not implemented; returns 1), `fvsStandID`, `fvsCloseFile`, `fvsAddActivity`, `fvsSVSDimSizes`, `fvsSVSObjData`, `fvsFFEAttrs` and `fvsUnitConversion`. Each is exported by name from the library.
 
-Nine of these routines take character arguments and have a second, C-callable version whose name ends in an upper case C (for example `fvsTreeAttrC`). The C-callable version is declared with `bind(c)` and receives each character argument as an array of single characters. It copies the characters into a FORTRAN string, sets `action` to "set" if the first character is "s" (otherwise "get") and calls the routine without the C suffix. These versions are compiled only when the compiler flag CMPgcc is defined.
+Nine of these routines take character arguments and have a second, C-callable version whose name ends in an upper case C (for example `fvsTreeAttrC`). The C-callable version is declared with `bind(c)` and receives each character vector as an array of single characters. It copies the characters into a FORTRAN string, sets `action` to "set" if the first character is "s" (otherwise "get") and calls the routine without the C suffix. These versions are compiled only when the compiler flag CMPgcc is defined.
 
-`apisubsc.c` contains the C functions that R calls with the `.C` interface: CfvsSetCmdLine, CfvsTreeAttr, CfvsSpeciesAttr, CfvsEvmonAttr, CfvsSpeciesCode, CfvsStandID, CfvsUnitConversion, CfvsCloseFile, CfvsSVSObjData and CfvsFFEAttrs. Each receives its character arguments as `char **` (the way `.C` passes strings), dereferences them and calls the matching FORTRAN routine ending in C (`fvsSetCmdLineC` is in `cmdline.f`). They are also compiled only when CMPgcc is defined.
+`apisubsc.c` contains the C functions that R calls with the `.C` interface: `CfvsSetCmdLine`, `CfvsTreeAttr`, `CfvsSpeciesAttr`, `CfvsEvmonAttr`, `CfvsSpeciesCode`, `CfvsStandID`, `CfvsUnitConversion`, `CfvsCloseFile`, `CfvsSVSObjData` and `CfvsFFEAttrs`. Each receives its character arguments as `char **` (the way `.C` passes strings), dereferences them and calls the matching FORTRAN routine ending in C (`fvsSetCmdLineC` is in `cmdline.f`). They are also compiled only when CMPgcc is defined.
 
 Routines with numeric arguments only are called directly with `.Fortran`: `fvsDimSizes`, `fvsSummary`, `fvsSVSDimSizes`, `fvsAddActivity` and `fvsAddTrees` (`apisubs.f`), fvs (`fvs.f`) and `fvsGetRestartCode` and `fvsSetStoppointCodes` (`cmdline.f`).
 
@@ -613,7 +622,11 @@ Numeric vectors from R are passed as double precision (`real(8)`). The attribute
 
 These functions control the loading and execution of FVS simulations.
 
-A run uses the execution functions in this sequence. `fvsLoad` loads the FVS library. `fvsSetCmdLine` sets the keyword file (and optional stop point options) and prepares FVS. `fvsRun` or `fvsInteractRun` then calls FVS repeatedly until the FVS return code is not 0 or FVS stops. Each call returns the FVS return code: 0 when FVS stopped at a stop point or at the end of a stand (the restart code from `fvsGetRestartcode` is then 1 to 7 or 100), 1 after an error and 2 when all stands have been processed. Before FVS is started the return code is -1.
+A run uses the execution functions in this sequence: 
+`fvsLoad` loads the FVS library. 
+`fvsSetCmdLine` sets the keyword file (and optional stop point options) and prepares FVS. 
+`fvsRun` or `fvsInteractRun` then calls FVS repeatedly until the FVS return code is not 0 or FVS stops. 
+Each call returns the FVS return code: 0 when FVS stopped at a stop point or at the end of a stand (the restart code from `fvsGetRestartcode` is then 1 to 7 or 100), 1 after an error and 2 when all stands have been processed. Before FVS is started the return code is -1.
 
 `r rfvs.exec.funcs`
 
@@ -718,7 +731,7 @@ Sets the FVS command line, which identifies the keyword file and optional stop p
 
 - `cl` - Character string with the FVS command line (at most 255 characters). If `NULL`, the arguments passed to R when it started (also from Rscript) are used. Options:
   - `--keywordfile=<file>` - Keyword file to run.
-  - `--stoppoint=<code>,<year>[,<file>]` - Stop point code (-1 to 7; values outside that range are set to the nearest limit) and the year to stop in. A major stop ends the stand at the stop point. If a file name is given, FVS saves the stand state to that file (stop with store); if not, no data are saved. In both cases the next call to `fvsRun` starts the next stand. A stored stand is continued only with `--restart=<file>` in a new session.
+  - `--stoppoint=<code>,<year>[,<file>]` - Stop point code (-1 to 7; values outside that range are set to the nearest limit) and the year to stop in. A major stop ends the stand at the stop point. If a file name is given, FVS saves the states of all stands to that file (stop with store); if not, no data are saved. In both cases the next call to `fvsRun` starts the next stand. A stored stand is continued only with `--restart=<file>` in a new session.
   - `--restart=<file>` - Resume from a stop point file. The keyword file name is read from the restart file, and any `--keywordfile=` option is ignored with a message.
 
 **Value**
@@ -1125,23 +1138,24 @@ A named numeric vector of the variables, NA if the variable name does not exist
 | TSTV3 | acc (1), mort (2), pai (3), dtpa (5), dtpa% (6), dba (7), dba% (8), dccf (9), dccf% (10) |
 | TSTV4 | tm%stnd (1), tm%df (2), tm%gf (3), mpbtpak (4), bw%stnd (5), mpbprob (6), bsclass (16), asclass (17), bstrdbh (18), astrdbh (19), fire (20), minsoil (21), crownidx (22), fireyear (23), bcancov (24), acancov (25), crbaseht (26), torchidx (27), crbulkdn (28), disccost (30), discrevn (31), forstval (32), harvcost (33), harvrevn (34), irr (35), pctcost (36), pnv (37), rprodval (38), sev (39), bmaxhs (40), amaxhs (41), bminhs (42), aminhs (43), bnumss (44), anumss (45), discrate (46), undiscst (47), undisrvn (48), eccuft (49), ecbdft (50) (valid when LTSTV4 is set) |
 | FLIVE | shrubwt (1), herbwt (2) |
-| TSTV5, CTSTV5, LTSTV5 | any other name (matched in upper case against CTSTV5; at most MXTST5 = 399 names) |
+| TSTV5, CTSTV5, LTSTV5 | any other name (matched in upper case against CTSTV5; at most MXTST5 = 399 names). The TSTV5 variables are those set by the user using the COMPUTE keyword.  |
 
 **Input.** Character vector of event monitor variable names.
 
-**Returns.** Named numeric vector with the input names. A value is `NA` when the return code is not 0: 1 means the variable is not defined at this point (group 4 and user-defined variables) or the name is not known, and 4 means the name length is invalid.
+**Returns.** Named numeric vector with the input names. A value is `NA` when the return code is not 0: 1 means the variable is not yet defined at this point or the name is not known, and 4 means the name length is invalid.
 
 **Example**
 
 ```{r Ex_fvsGetEventMonitorVariables, echo=TRUE, eval=FALSE}
-#edit fvsLoad to reflect where FVSbin is stored on your system.
+#edit fvsLoad to reflect where FVSbin is stored on your system
 fvsLoad(bin="FVSbin",fvsProgram="FVSie")
 fvsSetCmdLine("--keywordfile=base.key")
 # run to stop point code 2 (after the first event monitor call) so that
 # the before-thinning variables are loaded
 fvsRun(stopPointCode = 2, stopPointYear = -1)
 fvsGetEventMonitorVariables(c("year","btpa","bba"))
-# a name that is not defined returns NA
+# a name that is not defined returns NA. But if this name were set
+# as a COMPUTE variable, it would return the calculated value
 fvsGetEventMonitorVariables("myaba")
 ```
 
@@ -1714,7 +1728,7 @@ Invisibly returns 0 if the trees were added and 1 if there was an error.
 
 **Details**
 
-The rFVS help states that this function should be called only at stop point code 6 or 7 (see [`fvsRun`](#fvsrun)); FVS itself does not check the stop point. R stops with an error if a required column is missing, any value is `NA`, a species or plot index is out of range or there is no room (`maxtrees` minus `ntrees` from `fvsGetDims`).
+The rFVS help states that this function should be called only at stop point code 6 or 7 (see [`fvsRun`](#fvsrun)); FVS itself does not check the stop point. R stops with an error if a required column is missing, any value is `NA`, a species or plot index is out of range or there is no room (`maxtrees` minus `ntrees` from `fvsGetDims`). All other tree-level variables are simply initialized (mostly set to zero) for the added trees. 
 
 **Implementation**
 
