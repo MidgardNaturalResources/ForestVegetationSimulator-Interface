@@ -49,6 +49,8 @@ rfvs.exec.funcs=dplyr::tribble(
   flextable() %>% 
   set_caption(caption = 'rFVS execution functions',
               style = 'Table Caption',
+              fp_p = fp_par(text.align = "left", padding = 3),
+              align_with_table = FALSE,
               autonum = run_autonum(seq_id = "tab", bkm = "tab1")) %>%
   valign(valign = "top", part = "all") %>%
   autofit()
@@ -82,6 +84,8 @@ rfvs.restart.pts = rfvs.restart.df %>%
   bold.names(j = 3, rfvs.restart.df[[3]]) %>% 
   set_caption(caption = 'Stop point restart locations',
               style = 'Table Caption',
+              fp_p = fp_par(text.align = "left", padding = 3),
+              align_with_table = FALSE,
               autonum = run_autonum(seq_id = "tab", bkm = "tab_rfvs_restart_pts")) %>%
   valign(valign = "top", part = "all") %>%
   set_table_properties(layout = "autofit", width = 1)
@@ -122,6 +126,8 @@ fvs.vars = fvs.vars.df %>%
   bold(j = 3, part = "body") %>% 
   set_caption(caption = 'FVS variables named in the text',
               style = 'Table Caption',
+              fp_p = fp_par(text.align = "left", padding = 3),
+              align_with_table = FALSE,
               autonum = run_autonum(seq_id = "tab", bkm = "tab_fvs_vars")) %>%
   valign(valign = "top", part = "all") %>%
   set_table_properties(layout = "autofit", width = 1)
@@ -137,6 +143,8 @@ rfvs.layers=dplyr::tribble(
   flextable() %>% 
   set_caption(caption = 'Layers between an rFVS function and FVS',
               style = 'Table Caption',
+              fp_p = fp_par(text.align = "left", padding = 3),
+              align_with_table = FALSE,
               autonum = run_autonum(seq_id = "tab", bkm = "tab_rfvs_layers")) %>%
   valign(valign = "top", part = "all") %>%
   set_table_properties(layout = "autofit", width = 1)
@@ -153,6 +161,8 @@ rfvs.exec.overview=dplyr::tribble(
   flextable() %>% 
   set_caption(caption = 'Execution functions: calls, variables and returns',
               style = 'Table Caption',
+              fp_p = fp_par(text.align = "left", padding = 3),
+              align_with_table = FALSE,
               autonum = run_autonum(seq_id = "tab", bkm = "tab_rfvs_exec_overview")) %>%
   valign(valign = "top", part = "all") %>%
   set_table_properties(layout = "autofit", width = 1)
@@ -174,6 +184,8 @@ rfvs.get.funcs=dplyr::tribble(
   flextable() %>% 
   set_caption(caption = 'rFVS functions that get information from FVS',
               style = 'Table Caption',
+              fp_p = fp_par(text.align = "left", padding = 3),
+              align_with_table = FALSE,
               autonum = run_autonum(seq_id = "tab", bkm = "tab_rfvs_get_funcs")) %>%
   valign(valign = "top", part = "all") %>%
   set_table_properties(layout = "autofit", width = 1)
@@ -193,6 +205,8 @@ rfvs.get.overview=dplyr::tribble(
   flextable() %>% 
   set_caption(caption = 'Get functions: calls, arrays and returns',
               style = 'Table Caption',
+              fp_p = fp_par(text.align = "left", padding = 3),
+              align_with_table = FALSE,
               autonum = run_autonum(seq_id = "tab", bkm = "tab_rfvs_get_overview")) %>%
   valign(valign = "top", part = "all") %>%
   set_table_properties(layout = "autofit", width = 1)
@@ -209,6 +223,8 @@ rfvs.set.funcs=dplyr::tribble(
   flextable() %>% 
   set_caption(caption = 'rFVS functions that send information to FVS',
               style = 'Table Caption',
+              fp_p = fp_par(text.align = "left", padding = 3),
+              align_with_table = FALSE,
               autonum = run_autonum(seq_id = "tab", bkm = "tab_rfvs_set_funcs")) %>%
   valign(valign = "top", part = "all") %>%
   set_table_properties(layout = "autofit", width = 1)
@@ -225,6 +241,8 @@ rfvs.set.overview=dplyr::tribble(
   flextable() %>% 
   set_caption(caption = 'Set functions: calls, arrays and returns',
               style = 'Table Caption',
+              fp_p = fp_par(text.align = "left", padding = 3),
+              align_with_table = FALSE,
               autonum = run_autonum(seq_id = "tab", bkm = "tab_rfvs_set_overview")) %>%
   valign(valign = "top", part = "all") %>%
   set_table_properties(layout = "autofit", width = 1)
@@ -238,6 +256,8 @@ fvsol.roles=dplyr::tribble(
   flextable() %>% 
   set_caption(caption = 'Division of work in FVSOnline',
               style = 'Table Caption',
+              fp_p = fp_par(text.align = "left", padding = 3),
+              align_with_table = FALSE,
               autonum = run_autonum(seq_id = "tab", bkm = "tab_fvsol_roles")) %>%
   valign(valign = "top", part = "all") %>%
   set_table_properties(layout = "autofit", width = 1)
@@ -253,6 +273,8 @@ fvsol.fg.funcs=dplyr::tribble(
   flextable() %>% 
   set_caption(caption = 'rFVS functions called in an FVSOnline foreground run',
               style = 'Table Caption',
+              fp_p = fp_par(text.align = "left", padding = 3),
+              align_with_table = FALSE,
               autonum = run_autonum(seq_id = "tab", bkm = "tab_fvsol_fg_funcs")) %>%
   valign(valign = "top", part = "all") %>%
   set_table_properties(layout = "autofit", width = 1)
@@ -266,6 +288,8 @@ fvsol.custom=dplyr::tribble(
   flextable() %>% 
   set_caption(caption = 'Stop points used by the custom run scripts',
               style = 'Table Caption',
+              fp_p = fp_par(text.align = "left", padding = 3),
+              align_with_table = FALSE,
               autonum = run_autonum(seq_id = "tab", bkm = "tab_fvsol_custom")) %>%
   valign(valign = "top", part = "all") %>%
   set_table_properties(layout = "autofit", width = 1)
