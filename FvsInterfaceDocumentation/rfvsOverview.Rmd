@@ -125,12 +125,12 @@ fvs.vars = fvs.vars.df %>%
 
 
 rfvs.layers=dplyr::tribble(
- ~`Layer`, ~`Where`, ~`Role`,
- "R function", "rFVS package", "Checks arguments, calls .C or .Fortran, builds the R object that is returned",
- "C wrapper", "apisubsc.c", "Dereferences the character arguments",
- "C-callable Fortran routine", "apisubs.f, cmdline.f", "Copies characters into a Fortran string",
- "Fortran routine", "apisubs.f", "Selects the array by name and reads or writes it",
- "FVS arrays", "COMMON blocks", "Tree, species, event monitor, summary and SVS data") %>% 
+ ~`Layer`, ~`Where`, ~`Role`, ~`Character argument`,
+ "R function", "rFVS package", "Checks arguments, calls .C or .Fortran, builds the R object that is returned", "character vector of length one",
+ "C function", "apisubsc.c", "Takes the first element of each character vector and passes it on", "char ** (pointer to an array of char *), then char * (the first string)",
+ "FORTRAN routine with C binding", "apisubs.f, cmdline.f", "Copies the C string into a FORTRAN character variable, or the reverse", "array of single characters, character(c_char), dimension(n)",
+ "FORTRAN routine", "apisubs.f", "Selects the array by name and reads or writes it", "character variable",
+ "FVS arrays", "COMMON blocks", "Tree, species, event monitor, summary and SVS data", "") %>% 
   flextable() %>% 
   set_caption(caption = 'Layers between an rFVS function and FVS',
               style = 'Table Caption',
@@ -666,15 +666,15 @@ The get and set functions reach FVS data through two source files, `apisubs.f` a
 
 `apisubs.f` is a collection of FORTRAN routines that provide an interface to the shared library version of FVS. It was created in 2011, and routines were added in 2019 so that C functions can pass character strings to FORTRAN. C is used to pass character data because several years ago the R-Core team removed the ability for the R-to-Fortran interface `.Fortran()` to pass character data. `apisubs.f` contains 15 routines: `fvsDimSizes`, `fvsSummary`, `fvsTreeAttr`, `fvsSpeciesAttr`, `fvsEvmonAttr`, `fvsAddTrees`, `fvsSpeciesCode`, `fvsCutTrees` (not implemented; returns 1), `fvsStandID`, `fvsCloseFile`, `fvsAddActivity`, `fvsSVSDimSizes`, `fvsSVSObjData`, `fvsFFEAttrs` and `fvsUnitConversion`. Each is exported by name from the library.
 
-Nine of these routines take character arguments and have a second, C-callable version whose name ends in an upper case C (for example `fvsTreeAttrC`). The C-callable version is declared with `bind(c)` and receives each character vector as an array of single characters. It copies the characters into a FORTRAN string, sets `action` to "set" if the first character is "s" (otherwise "get") and calls the routine without the C suffix. These versions are compiled only when the compiler flag CMPgcc is defined.
+Nine of these routines take character arguments and have a second FORTRAN routine with C binding (`bind(c)`), whose name ends in an upper case C (for example `fvsTreeAttrC`). rFVS passes each character argument as a character vector of length one, and the C function (see below) hands the first string of the vector to the FORTRAN routine. The FORTRAN routine declares each such argument as an array of single characters, for example `character(c_char), dimension(10) :: namei`, which is the FORTRAN counterpart of a C string. Routines that take a name copy the first `nch` characters into a FORTRAN character variable, and those with an `action` argument also set `action` to "set" if the first character is "s" (otherwise "get"). Each then calls the routine without the C suffix. `fvsSpeciesCodeC` and `fvsStandIDC` work in the opposite direction: they copy characters from FORTRAN character variables into the arrays and end each string with a NUL character. These routines are compiled only when the preprocessor symbol `CMPgcc` is defined.
 
-`apisubsc.c` contains the C functions that R calls with the `.C` interface: `CfvsSetCmdLine`, `CfvsTreeAttr`, `CfvsSpeciesAttr`, `CfvsEvmonAttr`, `CfvsSpeciesCode`, `CfvsStandID`, `CfvsUnitConversion`, `CfvsCloseFile`, `CfvsSVSObjData` and `CfvsFFEAttrs`. Each receives its character arguments as `char **` (the way `.C` passes strings), dereferences them and calls the matching FORTRAN routine ending in C (`fvsSetCmdLineC` is in `cmdline.f`). They are also compiled only when CMPgcc is defined.
+`apisubsc.c` contains the C functions that R calls with the `.C` interface: `CfvsSetCmdLine`, `CfvsTreeAttr`, `CfvsSpeciesAttr`, `CfvsEvmonAttr`, `CfvsSpeciesCode`, `CfvsStandID`, `CfvsUnitConversion`, `CfvsCloseFile`, `CfvsSVSObjData` and `CfvsFFEAttrs`. `.C` passes each R character vector to C as a `char **`, a pointer to the first element of an array of `char *`, with one NUL-terminated string per element. Each function dereferences that pointer (`*name`) and passes the first string on, as a `char *`, to the matching FORTRAN routine ending in C (`fvsSetCmdLineC` is in `cmdline.f`). Further elements of a vector are ignored; rFVS passes vectors of length one. Integer and double vectors are passed through as `int *` and `double *`. These functions are also compiled only when the preprocessor symbol `CMPgcc` is defined.
 
-Routines with numeric arguments only are called directly with `.Fortran`: `fvsDimSizes`, `fvsSummary`, `fvsSVSDimSizes`, `fvsAddActivity` and `fvsAddTrees` (`apisubs.f`), fvs (`fvs.f`) and `fvsGetRestartCode` and `fvsSetStoppointCodes` (`cmdline.f`).
+Routines whose arguments are all integer or double are called with `.Fortran`: `fvsDimSizes`, `fvsSummary`, `fvsSVSDimSizes`, `fvsAddActivity` and `fvsAddTrees` (`apisubs.f`), `fvs` (`fvs.f`) and `fvsGetRestartCode` and `fvsSetStoppointCodes` (`cmdline.f`). R passes an integer vector as FORTRAN `INTEGER` and a double vector as `DOUBLE PRECISION`, and looks up the routine by its lower case name. The values the routine changes come back in the modified copies of the arguments, which `.Fortran` returns as a list.
 
 `r rfvs.layers`
 
-Numeric vectors from R are passed as double precision (`real(8)`). The attribute routines (`fvsTreeAttr`, `fvsSpeciesAttr`, `fvsEvmonAttr`, `fvsSVSObjData` and `fvsFFEAttrs`) use one double vector argument, `attr`, in both directions. When setting, each value is stored as a `real(4)` or truncated to an integer, depending on the array. Attribute names are passed with their length (`nch`); for tree and species attributes a length of 0 or more than 10 returns code 4. Each routine returns an integer code in `rtnCode`, which R turns into `NA`, a warning or an invisible return value, depending on the function.
+R passes a double vector to C as a `double *` and to FORTRAN as `DOUBLE PRECISION`; the `bind(c)` routines declare it as `real(c_double)`. The attribute routines (`fvsTreeAttr`, `fvsSpeciesAttr`, `fvsEvmonAttr`, `fvsSVSObjData` and `fvsFFEAttrs`) use one double vector argument, `attr`, in both directions. R passes it as a `double *` to the first element, and the FORTRAN routine declares it as an array, `real(c_double), dimension(n)`. The routine reads the array when setting and fills it when getting. R copies the argument before the call and returns the modified copy in the result list of `.C`. When setting, each value is converted to single precision (`real(attr,4)`) or to a 4-byte integer (`int(attr,4)`, which truncates toward zero), depending on the array. Attribute names are passed with their length (`nch`); for tree and species attributes a length of 0 or more than 10 returns code 4. Each routine returns an integer code in `rtnCode`, which R turns into `NA`, a warning or an invisible return value, depending on the function.
 
 ### FVS execution functions
 
@@ -718,7 +718,7 @@ Invisibly returns the path of the loaded library file. Stops with an error if `f
 
 **Implementation**
 
-**Calls.** `dyn.unload` for any FVS library that is already loaded (its path is in `.FVSLOADEDLIBRARY$ldf`), then `dyn.load(ldfile, local = TRUE, now = TRUE)`, then `is.loaded` for each of the 17 routines the rFVS API needs: the C entry points CfvsEvmonAttr, CfvsFFEAttrs, CfvsSVSObjData, CfvsSetCmdLine, CfvsSpeciesAttr, CfvsSpeciesCode, CfvsStandID, CfvsTreeAttr and CfvsUnitConversion, and the FORTRAN routines fvs, fvsaddactivity, fvsaddtrees, fvsdimsizes, fvsgetrestartcode, fvssvsdimsizes, fvssetstoppointcodes and fvssummary. If any is missing, the library is unloaded and an error lists the missing routines. No FVS routine is run, so FVS is not initialized until `fvsRun` first calls subroutine FVS.
+**Calls.** `dyn.unload` for any FVS library that is already loaded (its path is in `.FVSLOADEDLIBRARY$ldf`), then `dyn.load(ldfile, local = TRUE, now = TRUE)`, then `is.loaded` for each of the 17 routines the rFVS API needs: the 9 C functions CfvsEvmonAttr, CfvsFFEAttrs, CfvsSVSObjData, CfvsSetCmdLine, CfvsSpeciesAttr, CfvsSpeciesCode, CfvsStandID, CfvsTreeAttr and CfvsUnitConversion, and the 8 FORTRAN subroutines fvs, fvsaddactivity, fvsaddtrees, fvsdimsizes, fvsgetrestartcode, fvssvsdimsizes, fvssetstoppointcodes and fvssummary (looked up by their lower case names). If any is missing, the library is unloaded and an error lists the missing routines. No FVS routine is run, so FVS is not initialized until `fvsRun` first calls subroutine FVS.
 
 **Arrays and variables.** The global R object `.FVSLOADEDLIBRARY` in `.GlobalEnv` is a list with `ldf` (the library path) and `pgm` (the program name without suffix). Every later `.C` and `.Fortran` call uses `pgm` as its `PACKAGE`.
 
@@ -1360,7 +1360,7 @@ A dataframe with one column per attribute and one row per species. An attribute 
 | maxdbhcd | SIZCAP(,3) |
 | maxht | SIZCAP(,4) |
 
-**Input.** Character vector of attribute names. A double vector of length `maxspecies` is passed as the buffer for each name.
+**Input.** Character vector of attribute names. For each name, R passes a double vector of length `maxspecies` (as a `double *`). The routine fills it, and R returns the modified copy in the result list of `.C`.
 
 **Returns.** dataframe with one column per attribute and one row per species. An attribute is left out, without a warning, when its return code is not 0 (1 means the name is not found and 4 means the name length is invalid).
 
@@ -1670,7 +1670,7 @@ The underlying FVS function is `fvsTreeAttr(name,nch,action,ntrees,attr,rtnCode)
 | kutkod | KUTKOD |
 | wk6 | WK6 |
 
-**Input.** Character vector of attribute names. A double vector of length ntrees (from `fvsGetDims`) is passed as the buffer for each name.
+**Input.** Character vector of attribute names. For each name, R passes a double vector of length ntrees (from `fvsGetDims`) (as a `double *`). The routine fills it, and R returns the modified copy in the result list of `.C`.
 
 **Returns.** dataframe with one column per attribute and one row per tree record; an empty dataframe when there are no records. An attribute is left out, without a warning, when its return code is not 0 (1 name not found, 2 ntrees greater than MAXTRE, 3 length differs from the current number of records, 4 invalid name length).
 
