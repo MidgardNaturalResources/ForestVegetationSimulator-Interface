@@ -4,7 +4,7 @@ author:
   - name: Nicholas Crookston
     affiliation: Retired USDA Forest Service, Moscow, ID
   - name: Benjamin Rice
-    affiliation: Midgard Natural Resources
+    affiliation: Midgard Natural Resources, Colebrook, NH
 date: "`r Sys.Date()`"
 output:
   html_document:
@@ -520,7 +520,7 @@ rFVS functions are called a limited number of times in the interface. The Simula
 `r fvsol.roles`
 
 
-rFVS does not build keyword files, interact with the input or output databases or produce the tables, plots or maps in the interface. Those functions are performed by fvsOL. rFVS also does not select which variant library is used. In the fvsOL code that builds and runs the simulation, the interface itself calls `fvsLoad`, `fvsSetCmdLine`, `fvsRun`, `fvsGetStandIDs`, `fvsGetSummary` and `fvsSetupSummary`.
+rFVS does not select which variant library is used, interact with the input or output databases or produce the tables, plots or maps in the interface. Those functions are performed by fvsOL. In the fvsOL code that builds and runs the simulation, the interface itself calls `fvsLoad`, `fvsSetCmdLine`, `fvsRun`, `fvsGetStandIDs`, `fvsGetSummary` and `fvsSetupSummary`.
 
 The fvsOL process flow within FVSOnline depends on a "project" directory, which contains `projectId.txt` that includes the name of the project (often the same name as the directory) and some key data files; `FVSProject.db`, an SQLite database containing the elements of all runs; `FVS_Data.db`, a SQLite database of the FVS input data and `FVSOut.db`, a SQLite database of the FVS output. Each project can contain one or more FVS "runs" with one or more stands. Each simulation of a stand through time is called a simulation case and each case has a unique identity (uuid, universal unique identifier).  
 
@@ -704,9 +704,9 @@ The get and set functions reach FVS data through two source files, `apisubs.f` a
 
 Nine of these routines take character arguments and have a second FORTRAN routine with C binding (`bind(c)`), whose name ends in an upper case C (for example `fvsTreeAttrC`). rFVS passes each character argument as a character vector of length one, and the C function (see below) hands the first string of the vector to the FORTRAN routine. The FORTRAN routine declares each such argument as an array of single characters, for example `character(c_char), dimension(10) :: namei`, which is the FORTRAN counterpart of a C string. Routines that take a name copy the first `nch` characters into a FORTRAN character variable, and those with an `action` argument also set `action` to "set" if the first character is "s" (otherwise "get"). Each then calls the routine without the C suffix. `fvsSpeciesCodeC` and `fvsStandIDC` work in the opposite direction: they copy characters from FORTRAN character variables into the arrays and end each string with a NUL character. These routines are compiled only when the preprocessor symbol `CMPgcc` is defined.
 
-`apisubsc.c` contains the C functions that R calls with the `.C` interface: `CfvsSetCmdLine`, `CfvsTreeAttr`, `CfvsSpeciesAttr`, `CfvsEvmonAttr`, `CfvsSpeciesCode`, `CfvsStandID`, `CfvsUnitConversion`, `CfvsCloseFile`, `CfvsSVSObjData` and `CfvsFFEAttrs`. `.C` passes each R character vector to C as a `char **`, a pointer to the first element of an array of `char *`, with one NUL-terminated string per element. Each function dereferences that pointer (`*name`) and passes the first string on, as a `char *`, to the matching FORTRAN routine ending in C (`fvsSetCmdLineC` is in `cmdline.f`). Further elements of a vector are ignored; rFVS passes vectors of length one. Integer and double vectors are passed through as `int *` and `double *`. These functions are also compiled only when the preprocessor symbol `CMPgcc` is defined.
+`apisubsc.c` contains the C functions that R calls with the `.C` interface: `CfvsSetCmdLine`, `CfvsTreeAttr`, `CfvsSpeciesAttr`, `CfvsEvmonAttr`, `CfvsSpeciesCode`, `CfvsStandID`, `CfvsUnitConversion`, `CfvsCloseFile`, `CfvsSVSObjData` and `CfvsFFEAttrs`. `.C` passes each R character vector to C as a `char **`, a pointer to the first element of an array of `char *`, with one NUL-terminated string per element. Each function dereferences that pointer (`*name`) and passes the first string on, as a `char *`, to the matching FORTRAN routine ending in C (`fvsSetCmdLineC` is in `cmdline.f`). Further elements of a vector are ignored; rFVS passes vectors of length one. Integer and double vectors are passed through as `int *` and `double *`. 
 
-Routines whose arguments are all integer or double are called with `.Fortran`: `fvsDimSizes`, `fvsSummary`, `fvsSVSDimSizes`, `fvsAddActivity` and `fvsAddTrees` (`apisubs.f`), `fvs` (`fvs.f`) and `fvsGetRestartCode` and `fvsSetStoppointCodes` (`cmdline.f`). R passes an integer vector as FORTRAN `INTEGER` and a double vector as `DOUBLE PRECISION`, and looks up the routine by its lower case name. The values the routine changes come back in the modified copies of the arguments, which `.Fortran` returns as a list.
+Routines whose arguments are all numeric (integer or double) are called with `.Fortran`: `fvsDimSizes`, `fvsSummary`, `fvsSVSDimSizes`, `fvsAddActivity` and `fvsAddTrees` (`apisubs.f`), `fvs` (`fvs.f`) and `fvsGetRestartCode` and `fvsSetStoppointCodes` (`cmdline.f`). R passes an integer vector as FORTRAN `INTEGER` and a double vector as `DOUBLE PRECISION`, and looks up the routine by its lower case name. The values the routine changes come back in the modified copies of the arguments, which `.Fortran` returns as a list.
 
 `r rfvs.layers`
 
@@ -2079,7 +2079,7 @@ fvsSetTreeAttrs(vars)
 
 ## References
 
-Crookston, Nicholas L.; Gammel, Dennis L.; Rebain, Stephanie; Robinson, Donald; Keyser, Chad E.; Dahl, Christopher A.; David, Lance R.; Shettles, Michael A. 2003 (revised June 11, 2026). Users Guide to the Database Extension of the Forest Vegetation Simulator Version 3.0. Internal Rep. Fort Collins, CO: U.S. Department of Agriculture, Forest Service, Forest Management Service Center. 72p.
+Crookston, Nicholas L.; Gammel, Dennis L.; Rebain, Stephanie; Robinson, Donald; Keyser, Chad E.; Dahl, Christopher A.; David, Lance R.; Shettles, Michael A. 2003. Users Guide to the Database Extension of the Forest Vegetation Simulator Version 3.0. Internal Report. Fort Collins, CO: USDA, Forest Service, Forest Management Service Center. 72 p. (Revised: June 11, 2026)
 
 Dixon, Gary E. comp. 2002. Essential FVS: A user's guide to the Forest Vegetation Simulator. Internal Report. Fort Collins, CO: U.S. Department of Agriculture, Forest Service, Forest Management Service Center. 240p. (Revised: June 11, 2026)
 
