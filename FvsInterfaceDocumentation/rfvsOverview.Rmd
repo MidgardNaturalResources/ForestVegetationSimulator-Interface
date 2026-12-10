@@ -313,7 +313,7 @@ Following is a brief overview of rFVS and examples of use cases. This document a
 
 ## History
 
-rFVS was developed as part of the broader FVS Application Program Interface (API) initiative to enable interaction between FVS and external programming languages (USDA Forest Service 2025a). The most notable early application of rFVS was the integration of the Acadian growth model, FVS-ACD, which integrates the Acadian growth, ingrowth and mortality calculations with the FVS Northeast variant (FVS-NE). This integration approach has since been adopted for other regional models and custom applications. While this document is concerned with rFVS, this is just one avenue to using the FVS API. The Fortran and C API calls can be used from other languages. This affords a lot of flexibility in interacting with FVS. We are aware of uses in Python and C# but currently R is the only supported option.
+rFVS was developed as part of the broader FVS Application Program Interface (API) initiative to enable interaction between FVS and external programming languages (USDA Forest Service 2025a). The most notable early application of rFVS was the integration of the Acadian growth model, FVS-ACD, which integrates the Acadian growth, ingrowth and mortality calculations with the FVS Northeast variant (FVS-NE). This integration approach has since been adopted for other regional models and custom applications. While this document is concerned with rFVS, this is just one avenue to using the FVS API. The FORTRAN and C API calls can be used from other languages. This affords a lot of flexibility in interacting with FVS. We are aware of uses in Python and C# but currently R is the only supported option.
 
 The rFVS system is currently housed in a GitHub repository maintained by the USDA Forest Service (USDA Forest Service 2025a). The official rFVS package is distributed through the Forest Vegetation Simulator-Interface repository and is built using standard R package development tools including devtools for documentation, building and installation processes.
 
@@ -692,7 +692,7 @@ if (nrow(results) > 0) {
 
 ## Function reference
 
-The rFVS package help should be viewed as the function authority but here we repeat much of help content and provide some additional depth.
+The rFVS package help is the authoritative reference for the functions. This section repeats much of the help content and adds some depth.
 
 rFVS functions are organized into three basic groups based on their primary purpose: FVS execution, getting information from FVS and sending information to FVS.
 
@@ -700,7 +700,7 @@ rFVS functions are organized into three basic groups based on their primary purp
 
 The get and set functions reach FVS data through two source files, `apisubs.f` and `apisubsc.c`.
 
-`apisubs.f` is a collection of FORTRAN routines that provide an interface to the shared library version of FVS. It was created in 2011, and routines were added in 2019 so that C functions can pass character strings to FORTRAN. C is used to pass character data because several years ago the R-Core team removed the ability for the R-to-Fortran interface `.Fortran()` to pass character data. `apisubs.f` contains 15 routines: `fvsDimSizes`, `fvsSummary`, `fvsTreeAttr`, `fvsSpeciesAttr`, `fvsEvmonAttr`, `fvsAddTrees`, `fvsSpeciesCode`, `fvsCutTrees` (not implemented; returns 1), `fvsStandID`, `fvsCloseFile`, `fvsAddActivity`, `fvsSVSDimSizes`, `fvsSVSObjData`, `fvsFFEAttrs` and `fvsUnitConversion`. Each is exported by name from the library.
+`apisubs.f` is a collection of FORTRAN routines that provide an interface to the shared library version of FVS. It was created in 2011, and routines were added in 2019 so that C functions can pass character strings to FORTRAN. C is used to pass character data because several years ago the R-Core team removed the ability for the R-to-FORTRAN interface `.Fortran()` to pass character data. `apisubs.f` contains 15 routines: `fvsDimSizes`, `fvsSummary`, `fvsTreeAttr`, `fvsSpeciesAttr`, `fvsEvmonAttr`, `fvsAddTrees`, `fvsSpeciesCode`, `fvsCutTrees` (not implemented; returns 1), `fvsStandID`, `fvsCloseFile`, `fvsAddActivity`, `fvsSVSDimSizes`, `fvsSVSObjData`, `fvsFFEAttrs` and `fvsUnitConversion`. Each is exported by name from the library.
 
 Nine of these routines take character arguments and have a second FORTRAN routine with C binding (`bind(c)`), whose name ends in an upper case C (for example `fvsTreeAttrC`). rFVS passes each character argument as a character vector of length one, and the C function (see below) hands the first string of the vector to the FORTRAN routine. The FORTRAN routine declares each such argument as an array of single characters, for example `character(c_char), dimension(10) :: namei`, which is the FORTRAN counterpart of a C string. Routines that take a name copy the first `nch` characters into a FORTRAN character variable, and those with an `action` argument also set `action` to "set" if the first character is "s" (otherwise "get"). Each then calls the routine without the C suffix. `fvsSpeciesCodeC` and `fvsStandIDC` work in the opposite direction: they copy characters from FORTRAN character variables into the arrays and end each string with a NUL character. These routines are compiled only when the preprocessor symbol `CMPgcc` is defined.
 
@@ -1241,7 +1241,7 @@ A named numeric vector of the variables, NA if the variable name does not exist
 **Example**
 
 ```{r Ex_fvsGetEventMonitorVariables, echo=TRUE, eval=FALSE}
-#edit fvsLoad to reflect where FVSbin is stored on your system
+#edit fvsLoad to reflect where FVSbin is stored on your system.
 fvsLoad(bin="FVSbin",fvsProgram="FVSie")
 fvsSetCmdLine("--keywordfile=base.key")
 # run to stop point code 2 (after the first event monitor call) so that
@@ -1918,7 +1918,7 @@ Predefined event monitor variables can be set, and new user-defined variables ar
 | TSTV3 | acc (1), mort (2), pai (3), dtpa (5), dtpa% (6), dba (7), dba% (8), dccf (9), dccf% (10) |
 | TSTV4 | tm%stnd (1), tm%df (2), tm%gf (3), mpbtpak (4), bw%stnd (5), mpbprob (6), bsclass (16), asclass (17), bstrdbh (18), astrdbh (19), fire (20), minsoil (21), crownidx (22), fireyear (23), bcancov (24), acancov (25), crbaseht (26), torchidx (27), crbulkdn (28), disccost (30), discrevn (31), forstval (32), harvcost (33), harvrevn (34), irr (35), pctcost (36), pnv (37), rprodval (38), sev (39), bmaxhs (40), amaxhs (41), bminhs (42), aminhs (43), bnumss (44), anumss (45), discrate (46), undiscst (47), undisrvn (48), eccuft (49), ecbdft (50) (valid when LTSTV4 is set) |
 | FLIVE | shrubwt (1), herbwt (2) |
-| TSTV5, CTSTV5, LTSTV5 | any other name (matched in upper case against CTSTV5; at most MXTST5 = 399 names) |
+| TSTV5, CTSTV5, LTSTV5 | any other name (matched in upper case against CTSTV5; at most MXTST5 = 399 names). The TSTV5 variables are those set by the user using the COMPUTE keyword. |
 
 **Input.** Named numeric vector; each value is passed as a double.
 
