@@ -176,7 +176,7 @@ rfvs.get.funcs=dplyr::tribble(
  "fvsGetRestartcode", "Gets the current FVS restart code",
  "fvsGetSpeciesAttrs", "Returns the values of species-specific data",
  "fvsGetStandIDs", "Returns stand identification codes",
- "fvsGetSummary", "Returns a dataframe of the summary statistics",
+ "fvsGetSummary", "Returns a matrix of the summary statistics",
  "fvsGetSVSDims", "Returns the max dimensions of important Stand Visualization System data storage",
  "fvsGetSVSObjectSet", "Returns the Stand Visualization System objects (trees, snags, coarse woody debris)",
  "fvsGetTreeAttrs", "Gets attributes of trees",
@@ -499,12 +499,12 @@ When FVS stops and returns control to R, the entire FVS memory state is preserve
 Stop/restart control variables are stored in the common block **GLBLCNTL**. The key internal subroutines governing stop/restart flow are:
 
 - `fvsStopPoint`: Called from within FVS (e.g., subroutine **GRADD**) with a location code corresponding to the current stop point. Compares that code against the requested stop point and returns a flag indicating whether stopping was requested. After a stop point returns, the calling subroutine also tests the FVS return code (`fvsGetRtnCode`) and returns up the call stack if it is not 0.
-- `fvsGetRestartCode`: Called at the beginning of subroutines that contain stop points (**GRINCR**, **TREGRO**, **GRADD**) to retrieve the prior stop point code, allowing the subroutine to jump ahead to where it previously left off rather than re-executing already-completed calculations. It returns 0 whenever the FVS return code is not 0.
+- `fvsGetRestartCode`: Called at the beginning of subroutines **GRINCR**, **TREGRO** and **GRADD**, which contain stop points, to retrieve the prior stop point code, allowing the subroutine to jump ahead to where it previously left off rather than re-executing already-completed calculations. It returns 0 whenever the FVS return code is not 0.
 - **getAmStopping**: An entry point in `fvsStopPoint`, called by a subroutine (e.g., **TREGRO**) after a called subroutine (e.g., **GRINCR**) returns, to determine whether that return was caused by a stop point rather than normal completion.
 - `fvsGetRtnCode`: Returns the current integer return code stored in **GLBLCNTL**. Subroutines use this to detect fatal error states and propagate returns up the call stack without executing a FORTRAN STOP. At the R level, `fvsRun` exposes an extended version of this code that includes -1 (FVS not yet started), in addition to the three FORTRAN-level codes.
 - `fvsSetRtnCode`: Sets the return code in **GLBLCNTL** to one of three values: 0 (all OK), 1 (error — FVS should not be called again until reset with new input) or 2 (run has ended — new input can be specified). No other values are valid. Fatal errors detected anywhere in the call stack set the code to 1 via `fvsSetRtnCode` and then return rather than calling FORTRAN STOP, which would terminate the host R session.
 
-When FVS is called again after a stop, subroutines **FVS**, **TREGRO**, **GRINCR** and **GRADD** read the restart code (`fvsGetRestartCode`) and jump to the point below, skipping the work already done:
+When FVS is called again after a stop, subroutines **TREGRO**, **GRINCR** and **GRADD** read the restart code (`fvsGetRestartCode`) and subroutine **FVS** reads it by calling **fvsRestart**. Each jumps to the point below, skipping the work already done:
 
 `r rfvs.restart.pts`
 
@@ -682,11 +682,11 @@ results = dbGetQuery(fvsout.con, glue_sql("
     
 dbDisconnect(fvsout.con)
 
-# If n > 0, set AvailableHarvest = 0, otherwise = 1
+# If n > 0, set AvlHarv = 0, otherwise = 1
 if (nrow(results) > 0) {
-  fvsSetEventMonitorVariables(c('AvailableHarvest' = 0))
+  fvsSetEventMonitorVariables(c('AvlHarv' = 0))
 } else {
-  fvsSetEventMonitorVariables(c('AvailableHarvest' = 1))
+  fvsSetEventMonitorVariables(c('AvlHarv' = 1))
 }
 ```
 
