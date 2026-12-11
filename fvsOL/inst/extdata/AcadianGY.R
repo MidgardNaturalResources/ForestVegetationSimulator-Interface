@@ -26,6 +26,8 @@ AcadianVersionTag = "AcadianV12.5.1"
   # updated ingrowth tree id definition to prevent collision with tree ids from FVS
   # taper and dib bug fixes. Also updates to customRun_fvsRunAcadian.R to ensure fvsGetTreeAttrs() call is at the correct processing sequence step 
   # FVS expects diameter increment inside bark. Added FVS-NE bark ratios to sp.attr and code to make_fvs_tree()
+  # bug fixes in hardwood modifiers ddbh_hw_mod and tsurv_hw_mod
+  # custom_Run changed crown ratio imputation to pass positive values to circumvent issue with FFE
 
 # 12.5.0
   # significant rewrite of codebase   
@@ -767,33 +769,21 @@ ddbh = function(dbh, cr, bal.sw, bal.hw, csi, ddbh.b0.spp, ddbh.b2.spp, ddbh.b3.
 #' @param dbh.interaction Numeric: DBH interaction coefficient
 #' @return Numeric: Modifier value
 ddbh_hw_mod = function(sp, dbh, bal, form, risk, spp.coeff, dbh.interaction) {
-  
-  # Check for valid species, form and risk codes
-  if (is.na(form) | !(gsub('[^0-9]', '', form) %in% 1:8) |
-      is.na(risk) | !(gsub('[^0-9]', '', risk) %in% 1:4) |
-      !sp %in% c('RO', 'SM', 'YB', 'RM', 'PB', 'QA')) {
-    return(1)
-  }
-  
-  # Convert NHRI form classes
-  new.form = ifelse(form %in% c('F1', 'F7', 'F3', 'F4'), 'A', 'B')
-  
-  # Convert NHRI risk classes
-  new.risk = ifelse(risk %in% c('R1', 'R2'), 'LR', 'HR')
-  
-  # Set form indicators
-  form.b = ifelse(new.form == 'B', 1, 0)
-  
-  # Set risk indicators  
-  lr = ifelse(new.risk == 'LR', 1, 0)
-  
-  ddbh.hw.mod = (exp(-2.9487 - 0.1090 * dbh + 1.2111 * log(dbh) - 0.0430 * bal + 
-           spp.coeff - 0.0250 * form.b + 0.2176 * lr + 
-           dbh.interaction * dbh)) /
-    
-                (exp(-2.9487 - 0.1090 * dbh + 1.2111 * log(dbh) - 0.0430 * bal + 
-                     spp.coeff + dbh.interaction * dbh + 0.2176))
-  
+
+  # valid species, form and risk codes (vectorized)
+  valid = !is.na(form) & gsub('[^0-9]', '', form) %in% 1:8 &
+    !is.na(risk) & gsub('[^0-9]', '', risk) %in% 1:4 &
+    sp %in% c('RO', 'SM', 'YB', 'RM', 'PB', 'QA')
+
+  # NHRI form class indicators
+  form.b = ifelse(form %in% c('F1', 'F7', 'F3', 'F4'), 0, 1)
+  lr     = ifelse(risk %in% c('R1', 'R2'), 1, 0)
+
+  ddbh.hw.mod = ifelse(valid, (exp(-2.9487 - 0.1090 * dbh + 1.2111 * log(dbh) - 0.0430 * bal +
+                                     spp.coeff - 0.0250 * form.b + 0.2176 * lr + dbh.interaction * dbh)) /
+                         (exp(-2.9487 - 0.1090 * dbh + 1.2111 * log(dbh) - 0.0430 * bal +
+                                spp.coeff + dbh.interaction * dbh + 0.2176)),
+                       1)
   ddbh.hw.mod
 }
 
@@ -1767,34 +1757,18 @@ tsurv_sbw_mod = function(dbh, cr, ht, bal.hw, bal.sw, ht.sw.avg, sbw.cdef, b1, b
 #' @return Numeric: Survival probability modifier (0-1)
 tsurv_hw_mod = function(dbh, bal, ba.plot, form, b0, b1) {
   
-  # Convert NHRI form classes
-  if (form == 'F1') {
-    new.form = 'STM'
-  } else if (form == 'F2') {
-    new.form = 'SWP'
-  } else if (form %in% c('F5', 'F8')) {
-    new.form = 'MST'
-  } else {
-    new.form = 'OTHER'
-  }
-  
-  # Set form indicators
-  stm = ifelse(new.form == 'STM', 1, 0)
-  swp = ifelse(new.form == 'SWP', 1, 0)
-  
-  
+  # NHRI form indicators: F1 = STM, F2 = SWP
+  stm = ifelse(!is.na(form) & form == 'F1', 1, 0)
+  swp = ifelse(!is.na(form) & form == 'F2', 1, 0)
+
   hw.surv.mod = (exp(15.1991 - 0.1509 * dbh - 0.1232 * bal - 1.4053 * sqrt(ba.plot) +
                        b0 + b1 * dbh + 3.3082 * stm + 2.2518 * swp) /
                    (1 + exp(15.1991 - 0.1509 * dbh - 0.1232 * bal - 1.4053 * sqrt(ba.plot) +
                               b0 + b1 * dbh + 3.3082 * stm + 2.2518 * swp)))/
-    (exp(15.1991 - 0.1509 * dbh - 0.1232 * bal - 1.4053 * sqrt(ba.plot) +
-           b0 + b1 * dbh + 3.3082) /  
-       (1 + exp(15.1991 - 0.1509 * dbh - 0.1232 * bal - 1.4053 * sqrt(ba.plot) +
-                  b0 + b1 * dbh + 3.3082)))
-  
-  
+    (exp(15.1991 - 0.1509 * dbh - 0.1232 * bal - 1.4053 * sqrt(ba.plot) + b0 + b1 * dbh + 3.3082) /
+       (1 + exp(15.1991 - 0.1509 * dbh - 0.1232 * bal - 1.4053 * sqrt(ba.plot) + b0 + b1 * dbh + 3.3082)))
+
   hw.surv.mod
-  
 }
 
 #' Plot thinning survival modifier
@@ -2028,8 +2002,7 @@ calc_mortality = function(tree.data, plot.data, region = stand$region,
       dplyr::left_join(tsurv.hw.spp, 
                        by = 'sp') %>%
       dplyr::mutate(tsurv.hw.mod = ifelse(!is.na(form) & gsub('[^0-9]', '', form) %in% 1:8 & sp %in% c('RO', 'YB', 'RM', 'PB', 'QA') & !is.na(b0),
-                                          purrr::pmap_dbl(list(dbh, bal, ba.plot, form, b0, b1), 
-                                                          tsurv_hw_mod),
+                                          tsurv_hw_mod(dbh, bal, ba.plot, form, b0, b1),
                                           1)) %>%
       dplyr::select(-b0, -b1)
   } else {

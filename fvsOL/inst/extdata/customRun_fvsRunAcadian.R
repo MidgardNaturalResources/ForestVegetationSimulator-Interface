@@ -182,7 +182,8 @@ fvsRunAcadian <- function(runOps=NULL, logfile='Acadian.log', autoload.model=TRU
       cr_rows = tree %>% 
         dplyr::filter(tree %in% dub.cr.idx)
       
-      tree.aftrdub$cratio[cr_rows$tree] = cr_rows$pcr * -1
+      # At stop point 1 FVS crown imputation has already run. No need for negative crown ratio.
+      tree.aftrdub$cratio[cr_rows$tree] = cr_rows$pcr 
     }
     fvsSetTreeAttrs(tree.aftrdub[, c("ht","cratio")])
   }
