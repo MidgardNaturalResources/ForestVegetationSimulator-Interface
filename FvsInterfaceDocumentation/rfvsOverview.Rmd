@@ -92,7 +92,7 @@ rfvs.restart.pts = rfvs.restart.df %>%
 
 
 fvs.vars.df = dplyr::tribble(
- ~`FVS input name`, ~`FVS output name`, ~`FVS internal name`, ~`rFVS name`, ~`Description`,
+ ~`FVS input`, ~`FVS output`, ~`FVS internal`, ~`rFVS`, ~`Description`,
  "Age", "", "ABIRTH", "age", "Tree age, or the year of birth of the tree.",
  "", "BdFt", "BFV", "bdft", "Board foot volume of a tree, calculated in **VOLS**. It is not expanded to volume per acre.",
  "", "TCuFt", "CFV", "tcuft", "Total cubic foot volume of a tree, calculated in **VOLS**. It is not expanded to volume per acre.",
@@ -124,7 +124,7 @@ fvs.vars = fvs.vars.df %>%
   flextable() %>% 
   bold.names(j = 5, fvs.vars.df[[5]]) %>% 
   bold(j = 3, part = "body") %>% 
-  set_caption(caption = 'FVS variables named in the text',
+  set_caption(caption = 'FVS variables',
               style = 'Table Caption',
               fp_p = fp_par(text.align = "left", padding = 3),
               align_with_table = FALSE,
@@ -339,6 +339,8 @@ Since the retirement of the FVS Suppose interface, FVSOnline has been the primar
 ## FVS processing flow
 
 FVS processes a stand in three sequential phases: the projection initialization phase, the projection cycling phase and the projection summarization phase. The initialization phase prepares the stand for simulation; the cycling phase projects the stand through time; and the summarization phase produces output reports. FVS can process a single stand or many stands in one run. In a serial run each stand is processed to completion before the next stand begins. 
+
+Note that we place R functions in code blocks and FVS internals in bold capital letters in an effort to clarify which processes occur within rFVS and FVS. The table "FVS variables" also includes definitions of all of the FVS names used throughout this document.  
 
 ### Input data and the activity schedule
 
